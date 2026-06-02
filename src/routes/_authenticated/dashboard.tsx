@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/StatusBadge";
 import { formatKES, formatDate } from "@/lib/format";
 import { useAuth } from "@/hooks/useAuth";
 import { FileText, Clock, CheckCircle2, XCircle, Route as RouteIcon, Fuel, Bed, UtensilsCrossed, Wallet, FilePlus } from "lucide-react";
@@ -113,13 +113,4 @@ function Dashboard() {
       </Card>
     </div>
   );
-}
-
-export function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    pending: "bg-warning/15 text-warning border-warning/30",
-    approved: "bg-accent/15 text-accent border-accent/30",
-    rejected: "bg-destructive/10 text-destructive border-destructive/30",
-  };
-  return <Badge variant="outline" className={`capitalize ${map[status] ?? ""}`}>{status}</Badge>;
 }

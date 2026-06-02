@@ -14,16 +14,251 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          full_name?: string | null
+          id?: string
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          accommodation_rate: number
+          breakfast_rate: number
+          fuel_consumption_km_per_litre: number
+          fuel_rate: number
+          id: string
+          lunch_rate: number
+          updated_at: string
+        }
+        Insert: {
+          accommodation_rate?: number
+          breakfast_rate?: number
+          fuel_consumption_km_per_litre?: number
+          fuel_rate?: number
+          id?: string
+          lunch_rate?: number
+          updated_at?: string
+        }
+        Update: {
+          accommodation_rate?: number
+          breakfast_rate?: number
+          fuel_consumption_km_per_litre?: number
+          fuel_rate?: number
+          id?: string
+          lunch_rate?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      site_visit_projects: {
+        Row: {
+          county: string | null
+          created_at: string
+          description: string | null
+          distance_km: number
+          id: string
+          project_name: string
+          request_id: string
+          visit_date: string | null
+        }
+        Insert: {
+          county?: string | null
+          created_at?: string
+          description?: string | null
+          distance_km?: number
+          id?: string
+          project_name: string
+          request_id: string
+          visit_date?: string | null
+        }
+        Update: {
+          county?: string | null
+          created_at?: string
+          description?: string | null
+          distance_km?: number
+          id?: string
+          project_name?: string
+          request_id?: string
+          visit_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_visit_projects_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "site_visit_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_visit_requests: {
+        Row: {
+          accommodation_cost: number
+          accommodation_days: number
+          accommodation_rate: number
+          approval_comment: string | null
+          approved_at: string | null
+          approved_by: string | null
+          breakfast_cost: number
+          breakfast_rate: number
+          created_at: string
+          end_date: string
+          fuel_cost: number
+          fuel_litres: number
+          fuel_rate: number
+          id: string
+          lunch_cost: number
+          lunch_rate: number
+          rejected_at: string | null
+          request_date: string
+          requester_id: string
+          requester_name: string
+          start_date: string
+          status: string
+          total_cost: number
+          total_km: number
+          vehicle_name: string
+        }
+        Insert: {
+          accommodation_cost?: number
+          accommodation_days?: number
+          accommodation_rate?: number
+          approval_comment?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          breakfast_cost?: number
+          breakfast_rate?: number
+          created_at?: string
+          end_date: string
+          fuel_cost?: number
+          fuel_litres?: number
+          fuel_rate?: number
+          id?: string
+          lunch_cost?: number
+          lunch_rate?: number
+          rejected_at?: string | null
+          request_date?: string
+          requester_id: string
+          requester_name: string
+          start_date: string
+          status?: string
+          total_cost?: number
+          total_km?: number
+          vehicle_name: string
+        }
+        Update: {
+          accommodation_cost?: number
+          accommodation_days?: number
+          accommodation_rate?: number
+          approval_comment?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          breakfast_cost?: number
+          breakfast_rate?: number
+          created_at?: string
+          end_date?: string
+          fuel_cost?: number
+          fuel_litres?: number
+          fuel_rate?: number
+          id?: string
+          lunch_cost?: number
+          lunch_rate?: number
+          rejected_at?: string | null
+          request_date?: string
+          requester_id?: string
+          requester_name?: string
+          start_date?: string
+          status?: string
+          total_cost?: number
+          total_km?: number
+          vehicle_name?: string
+        }
+        Relationships: []
+      }
+      site_visit_team_members: {
+        Row: {
+          created_at: string
+          department: string | null
+          id: string
+          member_name: string
+          request_id: string
+        }
+        Insert: {
+          created_at?: string
+          department?: string | null
+          id?: string
+          member_name: string
+          request_id: string
+        }
+        Update: {
+          created_at?: string
+          department?: string | null
+          id?: string
+          member_name?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_visit_team_members_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "site_visit_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_approver_or_admin: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "requester" | "approver" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +385,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["requester", "approver", "admin"],
+    },
   },
 } as const

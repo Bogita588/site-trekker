@@ -20,7 +20,10 @@ function AllRequests() {
   const { data, isLoading } = useQuery({
     queryKey: ["all-requests"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("site_visit_requests").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("site_visit_requests")
+        .select("id,requester_id,requester_name,vehicle_name,travel_date,start_date,end_date,total_km,total_cost,status,created_at")
+        .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },

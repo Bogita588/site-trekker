@@ -38,8 +38,8 @@ function Reports() {
 
   const rows = useMemo(() => {
     let r = (data ?? []) as any[];
-    if (from) r = r.filter((x) => x.start_date >= from);
-    if (to) r = r.filter((x) => x.end_date <= to);
+    if (from) r = r.filter((x) => (x.travel_date ?? x.start_date) >= from);
+    if (to) r = r.filter((x) => (x.travel_date ?? x.start_date) <= to);
     if (status !== "all") r = r.filter((x) => x.status === status);
     if (vehicle) r = r.filter((x) => x.vehicle_name.toLowerCase().includes(vehicle.toLowerCase()));
     if (requester) r = r.filter((x) => x.requester_name.toLowerCase().includes(requester.toLowerCase()));
@@ -58,7 +58,7 @@ function Reports() {
   const byMonth = useMemo(() => {
     const map: Record<string, number> = {};
     rows.forEach((r) => {
-      const key = (r.start_date as string).slice(0, 7);
+      const key = ((r.travel_date ?? r.start_date) as string).slice(0, 7);
       map[key] = (map[key] || 0) + Number(r.total_cost);
     });
     return Object.entries(map).sort();
@@ -95,8 +95,8 @@ function Reports() {
       </div>
 
       <Card><CardContent className="p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="space-y-1.5"><Label>From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label>To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>Travel from</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>Travel to</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="space-y-1.5"><Label>Status</Label>
           <Select value={status} onValueChange={setStatus}>
             <SelectTrigger><SelectValue /></SelectTrigger>

@@ -4,6 +4,7 @@ export interface ShareRequest {
   id: string;
   requester_name: string;
   vehicle_name: string;
+  travel_date: string;
   start_date: string;
   end_date: string;
   total_km: number;
@@ -13,7 +14,7 @@ export interface ShareRequest {
   breakfast_cost: number;
   lunch_cost: number;
   total_cost: number;
-  projects: { project_name: string; county: string | null; distance_km: number }[];
+  projects: { project_name: string; county: string | null }[];
   team: { member_name: string; department: string | null }[];
 }
 
@@ -22,10 +23,11 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   lines.push("*Site Visit Request*");
   lines.push(`Requester: ${r.requester_name}`);
   lines.push(`Vehicle: ${r.vehicle_name}`);
+  lines.push(`Travel date: ${formatDate(r.travel_date)}`);
   lines.push(`Dates: ${formatDate(r.start_date)} → ${formatDate(r.end_date)}`);
   lines.push("");
   lines.push("*Projects:*");
-  r.projects.forEach((p) => lines.push(`• ${p.project_name} (${p.county ?? "—"}) — ${p.distance_km} km`));
+  r.projects.forEach((p) => lines.push(`• ${p.project_name} (${p.county ?? "—"})`));
   lines.push("");
   lines.push("*Team:*");
   r.team.forEach((m) => lines.push(`• ${m.member_name}${m.department ? ` — ${m.department}` : ""}`));

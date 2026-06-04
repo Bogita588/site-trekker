@@ -50,11 +50,11 @@ function RequestDetails() {
   const approvalUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/requests/${r.id}`;
   const msg = buildMessage({
     id: r.id, requester_name: r.requester_name, vehicle_name: r.vehicle_name,
-    start_date: r.start_date, end_date: r.end_date,
+    travel_date: r.travel_date, start_date: r.start_date, end_date: r.end_date,
     total_km: Number(r.total_km), fuel_litres: Number(r.fuel_litres), fuel_cost: Number(r.fuel_cost),
     accommodation_cost: Number(r.accommodation_cost), breakfast_cost: Number(r.breakfast_cost),
     lunch_cost: Number(r.lunch_cost), total_cost: Number(r.total_cost),
-    projects: data.projects.map((p) => ({ project_name: p.project_name, county: p.county, distance_km: Number(p.distance_km) })),
+    projects: data.projects.map((p) => ({ project_name: p.project_name, county: p.county })),
     team: data.team.map((m) => ({ member_name: m.member_name, department: m.department })),
   }, approvalUrl);
 
@@ -96,8 +96,10 @@ function RequestDetails() {
           <CardContent className="space-y-2 text-sm">
             <Row label="Requester" value={r.requester_name} />
             <Row label="Vehicle" value={r.vehicle_name} />
+            <Row label="Travel date" value={formatDate(r.travel_date)} />
             <Row label="Start date" value={formatDate(r.start_date)} />
             <Row label="End date" value={formatDate(r.end_date)} />
+            <Row label="Total KM" value={`${Number(r.total_km).toLocaleString()} KM`} />
             <Row label="Accommodation days" value={String(r.accommodation_days)} />
           </CardContent></Card>
 
@@ -116,10 +118,7 @@ function RequestDetails() {
         <CardContent className="space-y-2">
           {data.projects.map((p) => (
             <div key={p.id} className="p-3 rounded-lg border bg-muted/30">
-              <div className="flex justify-between items-start gap-2">
-                <div className="font-medium">{p.project_name}</div>
-                <div className="text-sm font-semibold">{p.distance_km} KM</div>
-              </div>
+              <div className="font-medium">{p.project_name}</div>
               <div className="text-xs text-muted-foreground mt-1">{p.county || "—"} · {p.visit_date ? formatDate(p.visit_date) : "—"}</div>
               {p.description && <div className="text-sm mt-2">{p.description}</div>}
             </div>

@@ -37,7 +37,10 @@ function Dashboard() {
   const { data } = useQuery({
     queryKey: ["dashboard", isApprover, user?.id],
     queryFn: async () => {
-      let query = supabase.from("site_visit_requests").select("*").order("created_at", { ascending: false });
+      let query = supabase
+        .from("site_visit_requests")
+        .select("id,requester_id,requester_name,vehicle_name,travel_date,start_date,end_date,total_km,fuel_cost,accommodation_cost,breakfast_cost,lunch_cost,total_cost,status,created_at")
+        .order("created_at", { ascending: false });
       if (!isApprover) query = query.eq("requester_id", user!.id);
       const { data, error } = await query;
       if (error) throw error;
@@ -65,7 +68,7 @@ function Dashboard() {
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">Overview of {isApprover ? "all" : "your"} site visit requests</p>
         </div>
-        <Button asChild>
+        <Button asChild className="w-full sm:w-auto">
           <Link to="/requests/new"><FilePlus className="h-4 w-4 mr-2" /> New Request</Link>
         </Button>
       </div>
@@ -99,7 +102,7 @@ function Dashboard() {
                 <Link key={r.id} to="/requests/$id" params={{ id: r.id }} className="flex items-center justify-between gap-3 p-3 rounded-lg border hover:bg-muted/50 transition">
                   <div className="min-w-0">
                     <div className="font-medium truncate">{r.requester_name} — {r.vehicle_name}</div>
-                    <div className="text-xs text-muted-foreground">{formatDate(r.start_date)} → {formatDate(r.end_date)}</div>
+                    <div className="text-xs text-muted-foreground">Travel {formatDate(r.travel_date)} · {formatDate(r.start_date)} → {formatDate(r.end_date)}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-sm font-semibold">{formatKES(r.total_cost)}</div>

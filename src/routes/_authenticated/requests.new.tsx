@@ -16,14 +16,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Plus, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
-import { formatKES, daysBetween } from "@/lib/format";
+import { formatKES, formatDate, daysBetween } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/requests/new")({
   head: () => ({ meta: [{ title: "New Request | Site Visits" }] }),
   component: NewRequest,
 });
 
-interface ProjectInput { project_name: string; description: string; county: string; visit_date: string; distance_km: number }
+interface ProjectInput { project_name: string; description: string; county: string; visit_date: string }
 interface MemberInput { member_name: string; department: string }
 
 const STEPS = ["Basics", "Projects", "Team", "Costs", "Review"];
@@ -44,9 +44,11 @@ function NewRequest() {
   const [step, setStep] = useState(0);
   const [requesterName, setRequesterName] = useState("");
   const [vehicleName, setVehicleName] = useState("");
+  const [travelDate, setTravelDate] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [projects, setProjects] = useState<ProjectInput[]>([{ project_name: "", description: "", county: "", visit_date: "", distance_km: 0 }]);
+  const [projects, setProjects] = useState<ProjectInput[]>([{ project_name: "", description: "", county: "", visit_date: "" }]);
+  const [totalKm, setTotalKm] = useState<number | "">("");
   const [members, setMembers] = useState<MemberInput[]>([{ member_name: "", department: "" }]);
 
   const [fuelRate, setFuelRate] = useState(233);
@@ -64,6 +66,10 @@ function NewRequest() {
   }, [profile, requesterName]);
 
   useEffect(() => {
+    if (startDate && !travelDate) setTravelDate(startDate);
+  }, [startDate, travelDate]);
+
+  useEffect(() => {
     if (settings) {
       setFuelRate(Number(settings.fuel_rate));
       setAccommodationRate(Number(settings.accommodation_rate));
@@ -73,8 +79,9 @@ function NewRequest() {
     }
   }, [settings]);
 
-  const totalKm = useMemo(() => projects.reduce((a, p) => a + (Number(p.distance_km) || 0), 0), [projects]);
-  const fuelLitres = useMemo(() => (fuelConsumption > 0 ? totalKm / fuelConsumption : 0), [totalKm, fuelConsumption]);
+  const totalKmValue = Number(totalKm);
+  const totalKmNumber = Number.isFinite(totalKmValue) ? totalKmValue : 0;
+  const fuelLitres = useMemo(() => (fuelConsumption > 0 ? totalKmNumber / fuelConsumption : 0), [totalKmNumber, fuelConsumption]);
   const fuelCost = useMemo(() => fuelLitres * fuelRate, [fuelLitres, fuelRate]);
   const autoDays = useMemo(() => daysBetween(startDate, endDate), [startDate, endDate]);
   const effectiveDays = accommodationDays === "" ? autoDays : Number(accommodationDays);
@@ -88,12 +95,17 @@ function NewRequest() {
     if (s === 0) {
       if (!requesterName.trim()) return "Requester name is required";
       if (!vehicleName.trim()) return "Vehicle name is required";
+      if (!travelDate) return "Travel date is required";
       if (!startDate || !endDate) return "Start and end dates are required";
       if (new Date(startDate) > new Date(endDate)) return "Start date cannot be after end date";
+      if (new Date(travelDate) < new Date(startDate) || new Date(travelDate) > new Date(endDate)) {
+        return "Travel date must be within the visit period";
+      }
     }
     if (s === 1) {
-      const valid = projects.filter((p) => p.project_name.trim() && Number(p.distance_km) > 0);
-      if (valid.length === 0) return "Add at least one project with a distance greater than 0";
+      const valid = projects.filter((p) => p.project_name.trim());
+      if (valid.length === 0) return "Add at least one project";
+      if (totalKmNumber <= 0) return "Enter the total kilometres for all site visits";
     }
     if (s === 2) {
       if (members.filter((m) => m.member_name.trim()).length === 0) return "Add at least one team member";
@@ -113,16 +125,17 @@ function NewRequest() {
 
   const submit = async () => {
     setSubmitting(true);
-    const validProjects = projects.filter((p) => p.project_name.trim() && Number(p.distance_km) > 0);
+    const validProjects = projects.filter((p) => p.project_name.trim());
     const validMembers = members.filter((m) => m.member_name.trim());
 
     const { data: req, error: reqErr } = await supabase.from("site_visit_requests").insert({
       requester_id: user!.id,
       requester_name: requesterName,
       vehicle_name: vehicleName,
+      travel_date: travelDate,
       start_date: startDate,
       end_date: endDate,
-      total_km: totalKm,
+      total_km: totalKmNumber,
       fuel_litres: fuelLitres,
       fuel_rate: fuelRate,
       fuel_cost: fuelCost,
@@ -150,7 +163,6 @@ function NewRequest() {
         description: p.description || null,
         county: p.county || null,
         visit_date: p.visit_date || null,
-        distance_km: Number(p.distance_km),
       }))),
       supabase.from("site_visit_team_members").insert(validMembers.map((m) => ({
         request_id: req.id,
@@ -177,7 +189,7 @@ function NewRequest() {
         <CardContent className="p-5 space-y-5">
           {step === 0 && (
             <div className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Requester name</Label>
                   <Input value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />
@@ -185,6 +197,10 @@ function NewRequest() {
                 <div className="space-y-2">
                   <Label>Vehicle</Label>
                   <Input value={vehicleName} onChange={(e) => setVehicleName(e.target.value)} placeholder="e.g. KCA 123A — Toyota Hilux" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Travel date</Label>
+                  <Input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label>Start date</Label>
@@ -216,20 +232,29 @@ function NewRequest() {
                         <Input value={p.project_name} onChange={(e) => updateProject(i, { project_name: e.target.value })} /></div>
                       <div className="space-y-1.5"><Label>County</Label>
                         <Input value={p.county} onChange={(e) => updateProject(i, { county: e.target.value })} /></div>
-                      <div className="space-y-1.5"><Label>Visit date</Label>
+                      <div className="space-y-1.5 md:col-span-2"><Label>Visit date</Label>
                         <Input type="date" value={p.visit_date} onChange={(e) => updateProject(i, { visit_date: e.target.value })} /></div>
-                      <div className="space-y-1.5"><Label>Distance (KM)</Label>
-                        <Input type="number" min={0} value={p.distance_km} onChange={(e) => updateProject(i, { distance_km: Number(e.target.value) })} /></div>
                       <div className="space-y-1.5 md:col-span-2"><Label>Description</Label>
                         <Textarea rows={2} value={p.description} onChange={(e) => updateProject(i, { description: e.target.value })} /></div>
                     </div>
                   </CardContent>
                 </Card>
               ))}
-              <Button type="button" variant="outline" onClick={() => setProjects([...projects, { project_name: "", description: "", county: "", visit_date: "", distance_km: 0 }])}>
+              <div className="rounded-lg border bg-background p-4">
+                <div className="space-y-2">
+                  <Label>Total kilometres for all site visits</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={totalKm}
+                    onChange={(e) => setTotalKm(e.target.value === "" ? "" : Number(e.target.value))}
+                    placeholder="Enter total KM once"
+                  />
+                </div>
+              </div>
+              <Button type="button" variant="outline" onClick={() => setProjects([...projects, { project_name: "", description: "", county: "", visit_date: "" }])}>
                 <Plus className="h-4 w-4 mr-2" /> Add project
               </Button>
-              <div className="rounded-lg bg-primary/5 p-3 text-sm">Total distance: <span className="font-semibold">{totalKm.toLocaleString()} KM</span></div>
             </div>
           )}
 
@@ -275,7 +300,7 @@ function NewRequest() {
                 <RateField label="Lunch rate (per person/day)" value={lunchRate} onChange={setLunchRate} />
               </div>
               <Separator />
-              <CostSummary {...{ fuelLitres, fuelCost, accomCost, breakfastCost, lunchCost, grandTotal, days: effectiveDays, teamSize, totalKm }} />
+              <CostSummary {...{ fuelLitres, fuelCost, accomCost, breakfastCost, lunchCost, grandTotal, days: effectiveDays, teamSize, totalKm: totalKmNumber }} />
             </div>
           )}
 
@@ -284,11 +309,13 @@ function NewRequest() {
               <ReviewSection title="Basics">
                 <Row label="Requester" value={requesterName} />
                 <Row label="Vehicle" value={vehicleName} />
+                <Row label="Travel date" value={formatDate(travelDate)} />
                 <Row label="Dates" value={`${startDate} → ${endDate} (${effectiveDays} day${effectiveDays === 1 ? "" : "s"})`} />
+                <Row label="Total KM" value={`${totalKmNumber.toLocaleString()} KM`} />
               </ReviewSection>
               <ReviewSection title={`Projects (${projects.filter(p => p.project_name).length})`}>
                 {projects.filter(p => p.project_name).map((p, i) => (
-                  <div key={i} className="text-sm">• {p.project_name} — {p.county || "—"} — {p.distance_km} KM</div>
+                  <div key={i} className="text-sm">• {p.project_name} — {p.county || "—"}</div>
                 ))}
               </ReviewSection>
               <ReviewSection title={`Team (${members.filter(m => m.member_name).length})`}>
@@ -296,14 +323,14 @@ function NewRequest() {
                   <div key={i} className="text-sm">• {m.member_name}{m.department ? ` — ${m.department}` : ""}</div>
                 ))}
               </ReviewSection>
-              <CostSummary {...{ fuelLitres, fuelCost, accomCost, breakfastCost, lunchCost, grandTotal, days: effectiveDays, teamSize, totalKm }} />
+              <CostSummary {...{ fuelLitres, fuelCost, accomCost, breakfastCost, lunchCost, grandTotal, days: effectiveDays, teamSize, totalKm: totalKmNumber }} />
             </div>
           )}
         </CardContent>
       </Card>
 
       {/* Sticky action bar */}
-      <div className="sticky bottom-0 -mx-4 lg:mx-0 bg-background/95 backdrop-blur border-t lg:border lg:rounded-xl p-3 flex gap-2 justify-between">
+      <div className="sticky bottom-16 lg:bottom-0 -mx-4 lg:mx-0 bg-background/95 backdrop-blur border-t lg:border lg:rounded-xl p-3 flex gap-2 justify-between">
         <Button variant="outline" onClick={prev} disabled={step === 0}><ChevronLeft className="h-4 w-4 mr-1" />Back</Button>
         {step < STEPS.length - 1 ? (
           <Button onClick={next}>Next <ChevronRight className="h-4 w-4 ml-1" /></Button>

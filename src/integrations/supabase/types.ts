@@ -132,7 +132,6 @@ export type Database = {
           status: string
           total_cost: number
           total_km: number
-          travel_date: string
           vehicle_name: string
         }
         Insert: {
@@ -160,7 +159,6 @@ export type Database = {
           status?: string
           total_cost?: number
           total_km?: number
-          travel_date: string
           vehicle_name: string
         }
         Update: {
@@ -188,7 +186,6 @@ export type Database = {
           status?: string
           total_cost?: number
           total_km?: number
-          travel_date?: string
           vehicle_name?: string
         }
         Relationships: []

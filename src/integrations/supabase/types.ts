@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_registration_settings: {
+        Row: {
+          admin_registration_code: string | null
+          id: boolean
+          updated_at: string
+        }
+        Insert: {
+          admin_registration_code?: string | null
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          admin_registration_code?: string | null
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -254,6 +272,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_registration_code_configured: { Args: never; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -261,7 +280,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_approver_or_admin: { Args: { _user_id: string }; Returns: boolean }
+      set_admin_registration_code: {
+        Args: { _code: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "requester" | "approver" | "admin"

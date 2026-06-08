@@ -5,8 +5,12 @@ import { useAuth } from "@/hooks/useAuth";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Site Visit Requisition System" },
-      { name: "description", content: "Internal company tool for managing site visit requests, costs, and approvals." },
+      { title: "Pleng Limited | Site Visit System" },
+      {
+        name: "description",
+        content:
+          "Pleng Limited internal tool for managing site visit requests, costs, and approvals.",
+      },
     ],
   }),
   component: Index,

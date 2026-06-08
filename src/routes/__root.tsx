@@ -80,16 +80,28 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#2563eb" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "Site Visits" },
+      { name: "apple-mobile-web-app-title", content: "Pleng Limited" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { title: "Site Visit Requisition System" },
-      { name: "description", content: "Internal web app for requesting, approving, and tracking company site visits and associated costs." },
-      { property: "og:title", content: "Site Visit Requisition System" },
-      { property: "og:description", content: "Internal web app for requesting, approving, and tracking company site visits and associated costs." },
+      { title: "Pleng Limited | Site Visit System" },
+      {
+        name: "description",
+        content:
+          "Pleng Limited internal web app for requesting, approving, and tracking site visits and associated costs.",
+      },
+      { property: "og:title", content: "Pleng Limited | Site Visit System" },
+      {
+        property: "og:description",
+        content:
+          "Pleng Limited internal web app for requesting, approving, and tracking site visits and associated costs.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "Site Visit Requisition System" },
-      { name: "twitter:description", content: "Internal web app for requesting, approving, and tracking company site visits and associated costs." },
+      { name: "twitter:title", content: "Pleng Limited | Site Visit System" },
+      {
+        name: "twitter:description",
+        content:
+          "Pleng Limited internal web app for requesting, approving, and tracking site visits and associated costs.",
+      },
     ],
     links: [
       {

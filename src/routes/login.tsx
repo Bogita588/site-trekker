@@ -7,10 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { MapPin } from "lucide-react";
+import { PlengLogo } from "@/components/PlengLogo";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Login | Site Visit System" }] }),
+  head: () => ({ meta: [{ title: "Login | Pleng Limited" }] }),
   component: LoginPage,
 });
 
@@ -38,10 +38,10 @@ function LoginPage() {
     <div className="min-h-svh flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg">
-            <MapPin className="h-6 w-6" />
+          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-background shadow-lg">
+            <PlengLogo />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Site Visit System</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Pleng Limited</h1>
           <p className="text-sm text-muted-foreground">Sign in to manage site visit requests</p>
         </div>
         <Card className="shadow-xl border-border/60">
@@ -53,18 +53,34 @@ function LoginPage() {
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.co.ke" />
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.co.ke"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
               <Button type="submit" className="w-full h-11" disabled={submitting}>
                 {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
             <p className="text-center text-sm text-muted-foreground mt-4">
-              No account? <Link to="/register" className="text-primary font-medium hover:underline">Register</Link>
+              No account?{" "}
+              <Link to="/register" className="text-primary font-medium hover:underline">
+                Register
+              </Link>
             </p>
           </CardContent>
         </Card>

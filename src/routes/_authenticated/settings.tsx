@@ -18,7 +18,9 @@ function SettingsPage() {
   const { isAdmin, loading } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  useEffect(() => { if (!loading && !isAdmin) navigate({ to: "/dashboard", replace: true }); }, [isAdmin, loading, navigate]);
+  useEffect(() => {
+    if (!loading && !isAdmin) navigate({ to: "/dashboard", replace: true });
+  }, [isAdmin, loading, navigate]);
 
   const { data } = useQuery({
     queryKey: ["settings"],
@@ -28,13 +30,24 @@ function SettingsPage() {
       return data;
     },
   });
+  const { data: adminCodeConfigured } = useQuery({
+    queryKey: ["admin-registration-code-configured"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_registration_code_configured");
+      if (error) throw error;
+      return data;
+    },
+    enabled: isAdmin,
+  });
 
   const [fuelRate, setFuelRate] = useState(233);
   const [fuelConsumption, setFuelConsumption] = useState(10);
   const [accommodation, setAccommodation] = useState(5000);
   const [breakfast, setBreakfast] = useState(500);
   const [lunch, setLunch] = useState(1000);
+  const [adminRegistrationCode, setAdminRegistrationCode] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savingAdminCode, setSavingAdminCode] = useState(false);
 
   useEffect(() => {
     if (data) {
@@ -48,28 +61,54 @@ function SettingsPage() {
 
   const save = async () => {
     if ([fuelRate, fuelConsumption, accommodation, breakfast, lunch].some((v) => v < 0)) {
-      toast.error("Rates cannot be negative"); return;
+      toast.error("Rates cannot be negative");
+      return;
     }
     if (!data) return;
     setSaving(true);
-    const { error } = await supabase.from("settings").update({
-      fuel_rate: fuelRate,
-      fuel_consumption_km_per_litre: fuelConsumption,
-      accommodation_rate: accommodation,
-      breakfast_rate: breakfast,
-      lunch_rate: lunch,
-      updated_at: new Date().toISOString(),
-    }).eq("id", data.id);
+    const { error } = await supabase
+      .from("settings")
+      .update({
+        fuel_rate: fuelRate,
+        fuel_consumption_km_per_litre: fuelConsumption,
+        accommodation_rate: accommodation,
+        breakfast_rate: breakfast,
+        lunch_rate: lunch,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
     setSaving(false);
     if (error) toast.error(error.message);
-    else { toast.success("Settings updated"); qc.invalidateQueries({ queryKey: ["settings"] }); }
+    else {
+      toast.success("Settings updated");
+      qc.invalidateQueries({ queryKey: ["settings"] });
+    }
+  };
+
+  const saveAdminRegistrationCode = async () => {
+    const code = adminRegistrationCode.trim();
+    if (code.length < 8) {
+      toast.error("Admin code must be at least 8 characters");
+      return;
+    }
+    setSavingAdminCode(true);
+    const { error } = await supabase.rpc("set_admin_registration_code", { _code: code });
+    setSavingAdminCode(false);
+    if (error) toast.error(error.message);
+    else {
+      setAdminRegistrationCode("");
+      toast.success("Admin registration code updated");
+      qc.invalidateQueries({ queryKey: ["admin-registration-code-configured"] });
+    }
   };
 
   return (
     <div className="space-y-5 max-w-2xl">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">Default rates used when creating new requests</p>
+        <p className="text-sm text-muted-foreground">
+          Default rates used when creating new requests
+        </p>
       </div>
 
       <Card>
@@ -79,22 +118,76 @@ function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <Field label="Fuel rate (per litre)" value={fuelRate} onChange={setFuelRate} />
-          <Field label="Fuel consumption (KM per litre)" value={fuelConsumption} onChange={setFuelConsumption} />
-          <Field label="Accommodation rate (per person/day)" value={accommodation} onChange={setAccommodation} />
-          <Field label="Breakfast rate (per person/day)" value={breakfast} onChange={setBreakfast} />
+          <Field
+            label="Fuel consumption (KM per litre)"
+            value={fuelConsumption}
+            onChange={setFuelConsumption}
+          />
+          <Field
+            label="Accommodation rate (per person/day)"
+            value={accommodation}
+            onChange={setAccommodation}
+          />
+          <Field
+            label="Breakfast rate (per person/day)"
+            value={breakfast}
+            onChange={setBreakfast}
+          />
           <Field label="Lunch rate (per person/day)" value={lunch} onChange={setLunch} />
-          <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save settings"}</Button>
+          <Button onClick={save} disabled={saving}>
+            {saving ? "Saving…" : "Save settings"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Admin registration</CardTitle>
+          <CardDescription>
+            Controls who can create admin accounts after the first admin exists.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="text-sm text-muted-foreground">
+            Code status: {adminCodeConfigured ? "Set" : "Not set"}
+          </div>
+          <div className="space-y-1.5">
+            <Label>New admin code</Label>
+            <Input
+              type="password"
+              minLength={8}
+              value={adminRegistrationCode}
+              onChange={(e) => setAdminRegistrationCode(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+          <Button onClick={saveAdminRegistrationCode} disabled={savingAdminCode}>
+            {savingAdminCode ? "Saving…" : "Save admin code"}
+          </Button>
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function Field({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+}) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>
-      <Input type="number" min={0} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <Input
+        type="number"
+        min={0}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
     </div>
   );
 }

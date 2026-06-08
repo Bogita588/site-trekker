@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type AppRole = "requester" | "approver" | "admin";
+export type AppRole = "requester" | "admin";
+type StoredAppRole = AppRole | "approver";
 
 interface AuthContextValue {
   session: Session | null;
@@ -10,7 +11,6 @@ interface AuthContextValue {
   profile: { full_name: string | null; email: string | null } | null;
   roles: AppRole[];
   loading: boolean;
-  isApprover: boolean;
   isAdmin: boolean;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -30,23 +30,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.from("user_roles").select("role").eq("user_id", userId),
     ]);
     setProfile(p ?? null);
-    setRoles(((r ?? []) as { role: AppRole }[]).map((x) => x.role));
+    setRoles(
+      ((r ?? []) as { role: StoredAppRole }[])
+        .map((x) => x.role)
+        .filter((role): role is AppRole => role === "requester" || role === "admin"),
+    );
   };
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s);
       if (s?.user) {
-        setTimeout(() => { void loadProfile(s.user.id); }, 0);
+        setLoading(true);
+        setTimeout(() => {
+          void loadProfile(s.user.id).finally(() => setLoading(false));
+        }, 0);
       } else {
         setProfile(null);
         setRoles([]);
+        setLoading(false);
       }
     });
 
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
-      if (data.session?.user) void loadProfile(data.session.user.id);
+      if (data.session?.user) await loadProfile(data.session.user.id);
       setLoading(false);
     });
 
@@ -59,10 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     roles,
     loading,
-    isApprover: roles.includes("approver") || roles.includes("admin"),
     isAdmin: roles.includes("admin"),
-    signOut: async () => { await supabase.auth.signOut(); },
-    refresh: async () => { if (session?.user) await loadProfile(session.user.id); },
+    signOut: async () => {
+      await supabase.auth.signOut();
+    },
+    refresh: async () => {
+      if (session?.user) await loadProfile(session.user.id);
+    },
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

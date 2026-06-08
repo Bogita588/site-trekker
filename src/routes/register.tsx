@@ -5,12 +5,19 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { MapPin } from "lucide-react";
+import { PlengLogo } from "@/components/PlengLogo";
 
 export const Route = createFileRoute("/register")({
-  head: () => ({ meta: [{ title: "Register | Site Visit System" }] }),
+  head: () => ({ meta: [{ title: "Register | Pleng Limited" }] }),
   component: RegisterPage,
 });
 
@@ -20,6 +27,8 @@ function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accountType, setAccountType] = useState<"requester" | "admin">("requester");
+  const [adminCode, setAdminCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -28,14 +37,25 @@ function RegisterPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) { toast.error("Password must be at least 6 characters"); return; }
+    if (!fullName.trim()) {
+      toast.error("Full name is required");
+      return;
+    }
+    if (password.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
     setSubmitting(true);
     const { error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName.trim(),
+          requested_role: accountType,
+          ...(accountType === "admin" ? { admin_registration_code: adminCode.trim() } : {}),
+        },
       },
     });
     setSubmitting(false);
@@ -47,10 +67,10 @@ function RegisterPage() {
     <div className="min-h-svh flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-lg">
-            <MapPin className="h-6 w-6" />
+          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-background shadow-lg">
+            <PlengLogo />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Create your account</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Create your Pleng Limited account</h1>
         </div>
         <Card className="shadow-xl border-border/60">
           <CardHeader>
@@ -61,22 +81,73 @@ function RegisterPage() {
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Full name</Label>
-                <Input id="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <Input
+                  id="name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} />
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  minLength={6}
+                />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="accountType">Account type</Label>
+                <Select
+                  value={accountType}
+                  onValueChange={(value) => setAccountType(value as "requester" | "admin")}
+                >
+                  <SelectTrigger id="accountType">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="requester">Normal user</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {accountType === "admin" && (
+                <div className="space-y-2">
+                  <Label htmlFor="adminCode">Admin registration code</Label>
+                  <Input
+                    id="adminCode"
+                    type="password"
+                    value={adminCode}
+                    onChange={(e) => setAdminCode(e.target.value)}
+                    autoComplete="one-time-code"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Required after the first admin account.
+                  </p>
+                </div>
+              )}
               <Button type="submit" className="w-full h-11" disabled={submitting}>
                 {submitting ? "Creating…" : "Create account"}
               </Button>
             </form>
             <p className="text-center text-sm text-muted-foreground mt-4">
-              Already have an account? <Link to="/login" className="text-primary font-medium hover:underline">Sign in</Link>
+              Already have an account?{" "}
+              <Link to="/login" className="text-primary font-medium hover:underline">
+                Sign in
+              </Link>
             </p>
           </CardContent>
         </Card>

@@ -7,3 +7,5 @@ WHERE travel_date IS NULL;
 
 ALTER TABLE public.site_visit_requests
 ALTER COLUMN travel_date SET NOT NULL;
+
+NOTIFY pgrst, 'reload schema';

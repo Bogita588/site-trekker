@@ -68,6 +68,7 @@ interface RequestFormProps {
   requestId?: string;
   initialData?: RequestFormInitialData;
   onSaved?: (id: string) => void;
+  preserveStatusOnEdit?: boolean;
 }
 
 const STEPS = ["Basics", "Projects", "Team", "Costs", "Review"];
@@ -82,7 +83,13 @@ const EMPTY_PROJECT: ProjectInput = {
 
 const EMPTY_MEMBER: MemberInput = { member_name: "", department: "" };
 
-export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFormProps) {
+export function RequestForm({
+  mode,
+  requestId,
+  initialData,
+  onSaved,
+  preserveStatusOnEdit = false,
+}: RequestFormProps) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
 
@@ -197,8 +204,7 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
     setSubmitting(true);
     const validProjects = projects.filter((p) => p.project_name.trim());
     const validMembers = members.filter((m) => m.member_name.trim());
-    const requestPayload = {
-      requester_id: user!.id,
+    const commonRequestPayload = {
       requester_name: requesterName.trim(),
       vehicle_name: vehicleName.trim(),
       travel_date: startDate,
@@ -216,6 +222,8 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
       lunch_rate: lunchRate,
       lunch_cost: lunchCost,
       total_cost: grandTotal,
+    };
+    const draftStatePayload = {
       status: "draft",
       approval_comment: null,
       approved_by: null,
@@ -223,16 +231,27 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
       rejected_at: null,
       published_at: null,
     };
+    const insertPayload = {
+      ...commonRequestPayload,
+      ...draftStatePayload,
+      requester_id: user!.id,
+    };
+    const updatePayload = preserveStatusOnEdit
+      ? commonRequestPayload
+      : {
+          ...commonRequestPayload,
+          ...draftStatePayload,
+        };
 
     const requestResult =
       mode === "edit" && requestId
         ? await supabase
             .from("site_visit_requests")
-            .update(requestPayload)
+            .update(updatePayload)
             .eq("id", requestId)
             .select()
             .single()
-        : await supabase.from("site_visit_requests").insert(requestPayload).select().single();
+        : await supabase.from("site_visit_requests").insert(insertPayload).select().single();
 
     if (requestResult.error || !requestResult.data) {
       setSubmitting(false);
@@ -279,7 +298,13 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
       return;
     }
 
-    toast.success(mode === "edit" ? "Request updated as draft" : "Draft request saved");
+    toast.success(
+      mode === "edit"
+        ? preserveStatusOnEdit
+          ? "Request updated"
+          : "Request updated as draft"
+        : "Draft request saved",
+    );
     if (onSaved) onSaved(savedRequestId);
     else navigate({ to: "/requests/$id", params: { id: savedRequestId } });
   };

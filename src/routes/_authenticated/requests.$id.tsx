@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -74,6 +74,21 @@ function RequestDetails() {
     },
   });
 
+  useEffect(() => {
+    if (isLoading || !data?.req || typeof window === "undefined") return;
+    const canOpenEdit =
+      isAdmin ||
+      (data.req.requester_id === user?.id &&
+        (data.req.status === "draft" || data.req.status === "rejected"));
+    if (!canOpenEdit) return;
+    if (new URLSearchParams(window.location.search).get("edit") === "1") {
+      setEditing(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("edit");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [data?.req, isAdmin, isLoading, user?.id]);
+
   if (isLoading) {
     return (
       <div className="rounded-md border bg-card p-5 text-sm text-muted-foreground shadow-sm">
@@ -90,7 +105,7 @@ function RequestDetails() {
   }
   const r = data.req;
   const isOwner = r.requester_id === user?.id;
-  const canEdit = isOwner && (r.status === "draft" || r.status === "rejected");
+  const canEdit = isAdmin || (isOwner && (r.status === "draft" || r.status === "rejected"));
   const canPublish = isOwner && r.status === "draft";
   const canShare = r.status !== "draft";
 
@@ -243,11 +258,14 @@ function RequestDetails() {
           mode="edit"
           requestId={r.id}
           initialData={formInitialData}
+          preserveStatusOnEdit={isAdmin}
           onSaved={() => {
             setEditing(false);
             qc.invalidateQueries({ queryKey: ["request", id] });
             qc.invalidateQueries({ queryKey: ["my-requests"] });
+            qc.invalidateQueries({ queryKey: ["all-requests"] });
             qc.invalidateQueries({ queryKey: ["dashboard"] });
+            qc.invalidateQueries({ queryKey: ["reports"] });
           }}
         />
       </div>
@@ -256,7 +274,11 @@ function RequestDetails() {
 
   return (
     <div className="space-y-5">
-      <Button variant="outline" size="sm" onClick={() => navigate({ to: "/requests" })}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => navigate({ to: isAdmin ? "/all-requests" : "/requests" })}
+      >
         <ArrowLeft className="h-4 w-4 mr-1" />
         Back
       </Button>

@@ -10,6 +10,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import plengLogoUrl from "../../assets/pleng-logo.png";
 import { AuthProvider } from "@/hooks/useAuth";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -107,6 +108,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      {
+        rel: "icon",
+        type: "image/png",
+        href: plengLogoUrl,
+      },
+      {
+        rel: "shortcut icon",
+        type: "image/png",
+        href: plengLogoUrl,
+      },
+      {
+        rel: "apple-touch-icon",
+        href: plengLogoUrl,
       },
     ],
   }),

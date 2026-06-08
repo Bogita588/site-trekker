@@ -1,0 +1,1 @@
+ALTER TABLE public.site_visit_requests ADD COLUMN IF NOT EXISTS published_at TIMESTAMP WITH TIME ZONE;

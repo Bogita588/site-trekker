@@ -36,15 +36,19 @@ function StatCard({
   accent?: string;
 }) {
   return (
-    <Card className="shadow-sm">
+    <Card className="min-h-[104px] overflow-hidden">
       <CardContent className="p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="text-xs text-muted-foreground font-medium">{label}</div>
-            <div className="text-xl font-bold mt-1">{value}</div>
+        <div className="flex h-full items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+              {label}
+            </div>
+            <div className="mt-2 truncate text-xl font-bold text-foreground sm:text-2xl">
+              {value}
+            </div>
           </div>
           <div
-            className={`h-10 w-10 rounded-lg flex items-center justify-center ${accent ?? "bg-primary/10 text-primary"}`}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md ${accent ?? "bg-primary/10 text-primary"}`}
           >
             <Icon className="h-5 w-5" />
           </div>
@@ -88,10 +92,13 @@ function Dashboard() {
   const recent = requests.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <div className="mb-1 text-xs font-bold uppercase tracking-wide text-primary">
+            Pleng Limited
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
             Overview of {isAdmin ? "all" : "your"} site visit requests
           </p>
@@ -103,7 +110,7 @@ function Dashboard() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon={FileText} label="Total" value={total} />
         <StatCard
           icon={Clock}
@@ -125,7 +132,7 @@ function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
         <StatCard icon={RouteIcon} label="Total KM" value={totalKm.toLocaleString()} />
         <StatCard icon={Fuel} label="Fuel cost" value={formatKES(fuelCost)} />
         <StatCard icon={Bed} label="Accommodation" value={formatKES(accom)} />
@@ -138,9 +145,9 @@ function Dashboard() {
         />
       </div>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Recent requests</CardTitle>
+          <CardTitle className="text-base sm:text-lg">Recent requests</CardTitle>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/requests">View all</Link>
           </Button>
@@ -155,10 +162,10 @@ function Dashboard() {
                   key={r.id}
                   to="/requests/$id"
                   params={{ id: r.id }}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg border hover:bg-muted/50 transition"
+                  className="flex items-center justify-between gap-3 rounded-md border bg-background/70 p-3 transition hover:border-primary/25 hover:bg-primary/5"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium truncate">
+                    <div className="truncate font-semibold">
                       {r.requester_name} — {r.vehicle_name}
                     </div>
                     <div className="text-xs text-muted-foreground">

@@ -37,17 +37,19 @@ function AllRequests() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Approval Requests</h1>
+      <div className="border-b pb-4">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Approval Requests</h1>
         <p className="text-sm text-muted-foreground">Review and approve site visit requests</p>
       </div>
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
       ) : (data ?? []).length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center">
-            <Inbox className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
-            <div className="font-medium">No requests in the system yet</div>
+          <CardContent className="py-14 text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              <Inbox className="h-6 w-6" />
+            </div>
+            <div className="font-semibold">No requests in the system yet</div>
           </CardContent>
         </Card>
       ) : (

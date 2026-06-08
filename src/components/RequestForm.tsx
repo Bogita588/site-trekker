@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -21,7 +21,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Plus, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  ClipboardList,
+  Eye,
+  MapPinned,
+  UsersRound,
+  WalletCards,
+} from "lucide-react";
 import { formatKES, daysBetween } from "@/lib/format";
 
 export interface ProjectInput {
@@ -60,6 +71,7 @@ interface RequestFormProps {
 }
 
 const STEPS = ["Basics", "Projects", "Team", "Costs", "Review"];
+const STEP_ICONS = [ClipboardList, MapPinned, UsersRound, WalletCards, Eye];
 
 const EMPTY_PROJECT: ProjectInput = {
   project_name: "",
@@ -272,20 +284,69 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
     else navigate({ to: "/requests/$id", params: { id: savedRequestId } });
   };
 
+  const CurrentStepIcon = STEP_ICONS[step] ?? ClipboardList;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+    <div className="space-y-5">
+      <div className="border-b pb-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+          {mode === "edit" ? "Rejected request update" : "Draft request"}
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {mode === "edit" ? "Edit Site Visit Request" : "New Site Visit Request"}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Step {step + 1} of {STEPS.length} - {STEPS[step]}
+        <p className="mt-1 text-sm text-muted-foreground">
+          Step {step + 1} of {STEPS.length}: {STEPS[step]}
         </p>
       </div>
-      <Progress value={((step + 1) / STEPS.length) * 100} />
 
-      <Card>
-        <CardContent className="p-5 space-y-5">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-muted/20">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <CurrentStepIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base">{STEPS[step]}</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Complete each section before moving on.
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+            {STEPS.map((name, index) => {
+              const StepIcon = STEP_ICONS[index] ?? ClipboardList;
+              const done = index < step;
+              const active = index === step;
+              return (
+                <div
+                  key={name}
+                  className={`flex min-h-12 items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold transition-colors sm:flex-col sm:gap-1 ${
+                    active
+                      ? "border-primary bg-primary/10 text-primary"
+                      : done
+                        ? "border-accent/40 bg-accent/10 text-accent"
+                        : "border-border bg-background text-muted-foreground"
+                  }`}
+                >
+                  {done ? (
+                    <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" />
+                  ) : (
+                    <StepIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                  )}
+                  <span className="hidden sm:block">{name}</span>
+                </div>
+              );
+            })}
+          </div>
+          <Progress value={((step + 1) / STEPS.length) * 100} className="h-2.5 bg-muted" />
+        </CardContent>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <CardContent className="space-y-5">
           {step === 0 && (
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -320,57 +381,61 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
           {step === 1 && (
             <div className="space-y-4">
               {projects.map((p, i) => (
-                <Card key={i} className="bg-muted/30">
-                  <CardContent className="p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="font-medium text-sm">Project {i + 1}</div>
-                      {projects.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setProjects(projects.filter((_, idx) => idx !== i))}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
+                <div key={i} className="space-y-3 rounded-md border bg-muted/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold">Project {i + 1}</div>
+                      <p className="text-xs text-muted-foreground">
+                        Site location and visit detail
+                      </p>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label>Project name</Label>
-                        <Input
-                          value={p.project_name}
-                          onChange={(e) => updateProject(i, { project_name: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>County</Label>
-                        <Input
-                          value={p.county}
-                          onChange={(e) => updateProject(i, { county: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5 md:col-span-2">
-                        <Label>Visit date</Label>
-                        <Input
-                          type="date"
-                          value={p.visit_date}
-                          onChange={(e) => updateProject(i, { visit_date: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5 md:col-span-2">
-                        <Label>Description</Label>
-                        <Textarea
-                          rows={2}
-                          value={p.description}
-                          onChange={(e) => updateProject(i, { description: e.target.value })}
-                        />
-                      </div>
+                    {projects.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setProjects(projects.filter((_, idx) => idx !== i))}
+                        aria-label={`Remove project ${i + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Project name</Label>
+                      <Input
+                        value={p.project_name}
+                        onChange={(e) => updateProject(i, { project_name: e.target.value })}
+                      />
                     </div>
-                  </CardContent>
-                </Card>
+                    <div className="space-y-1.5">
+                      <Label>County</Label>
+                      <Input
+                        value={p.county}
+                        onChange={(e) => updateProject(i, { county: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5 md:col-span-2">
+                      <Label>Visit date</Label>
+                      <Input
+                        type="date"
+                        value={p.visit_date}
+                        onChange={(e) => updateProject(i, { visit_date: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5 md:col-span-2">
+                      <Label>Description</Label>
+                      <Textarea
+                        rows={2}
+                        value={p.description}
+                        onChange={(e) => updateProject(i, { description: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
               ))}
-              <div className="rounded-lg border bg-background p-4">
+              <div className="rounded-md border bg-background p-4">
                 <div className="space-y-2">
                   <Label>Total kilometres for all site visits</Label>
                   <Input
@@ -388,6 +453,7 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
                 type="button"
                 variant="outline"
                 onClick={() => setProjects([...projects, { ...EMPTY_PROJECT }])}
+                className="w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4 mr-2" /> Add project
               </Button>
@@ -397,44 +463,47 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
           {step === 2 && (
             <div className="space-y-4">
               {members.map((m, i) => (
-                <Card key={i} className="bg-muted/30">
-                  <CardContent className="p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="font-medium text-sm">Member {i + 1}</div>
-                      {members.length > 1 && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setMembers(members.filter((_, idx) => idx !== i))}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
+                <div key={i} className="space-y-3 rounded-md border bg-muted/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold">Member {i + 1}</div>
+                      <p className="text-xs text-muted-foreground">Person joining the site visit</p>
                     </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label>Name</Label>
-                        <Input
-                          value={m.member_name}
-                          onChange={(e) => updateMember(i, { member_name: e.target.value })}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label>Department (optional)</Label>
-                        <Input
-                          value={m.department}
-                          onChange={(e) => updateMember(i, { department: e.target.value })}
-                        />
-                      </div>
+                    {members.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setMembers(members.filter((_, idx) => idx !== i))}
+                        aria-label={`Remove member ${i + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Name</Label>
+                      <Input
+                        value={m.member_name}
+                        onChange={(e) => updateMember(i, { member_name: e.target.value })}
+                      />
                     </div>
-                  </CardContent>
-                </Card>
+                    <div className="space-y-1.5">
+                      <Label>Department (optional)</Label>
+                      <Input
+                        value={m.department}
+                        onChange={(e) => updateMember(i, { department: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
               ))}
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setMembers([...members, { ...EMPTY_MEMBER }])}
+                className="w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4 mr-2" /> Add member
               </Button>
@@ -443,7 +512,7 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
 
           {step === 3 && (
             <div className="space-y-5">
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2">
                 <RateField
                   label="Fuel rate (KES per litre)"
                   value={fuelRate}
@@ -519,8 +588,9 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
                 {projects
                   .filter((p) => p.project_name)
                   .map((p, i) => (
-                    <div key={i} className="text-sm">
-                      {p.project_name} - {p.county || "No county"}
+                    <div key={i} className="rounded-md bg-background px-3 py-2 text-sm">
+                      <span className="font-medium">{p.project_name}</span>
+                      <span className="text-muted-foreground"> · {p.county || "No county"}</span>
                     </div>
                   ))}
               </ReviewSection>
@@ -528,9 +598,11 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
                 {members
                   .filter((m) => m.member_name)
                   .map((m, i) => (
-                    <div key={i} className="text-sm">
-                      {m.member_name}
-                      {m.department ? ` - ${m.department}` : ""}
+                    <div key={i} className="rounded-md bg-background px-3 py-2 text-sm">
+                      <span className="font-medium">{m.member_name}</span>
+                      {m.department && (
+                        <span className="text-muted-foreground"> · {m.department}</span>
+                      )}
                     </div>
                   ))}
               </ReviewSection>
@@ -553,17 +625,26 @@ export function RequestForm({ mode, requestId, initialData, onSaved }: RequestFo
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-16 lg:bottom-0 -mx-4 lg:mx-0 bg-background/95 backdrop-blur border-t lg:border lg:rounded-xl p-3 flex gap-2 justify-between">
-        <Button variant="outline" onClick={prev} disabled={step === 0}>
+      <div className="sticky bottom-[4.5rem] -mx-3 flex gap-2 border-t bg-card/95 p-3 shadow-lg backdrop-blur sm:mx-0 sm:rounded-md sm:border lg:bottom-4">
+        <Button
+          variant="outline"
+          onClick={prev}
+          disabled={step === 0}
+          className="flex-1 sm:flex-none"
+        >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Back
         </Button>
         {step < STEPS.length - 1 ? (
-          <Button onClick={next}>
+          <Button onClick={next} className="flex-1 sm:flex-none">
             Next <ChevronRight className="h-4 w-4 ml-1" />
           </Button>
         ) : (
-          <Button onClick={() => setConfirmOpen(true)} disabled={submitting}>
+          <Button
+            onClick={() => setConfirmOpen(true)}
+            disabled={submitting}
+            className="flex-1 sm:flex-none"
+          >
             {mode === "edit" ? "Save changes" : "Save draft"}
           </Button>
         )}
@@ -624,18 +705,18 @@ function RateField({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between text-sm py-1">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-right">{value}</span>
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm">
+      <span className="min-w-0 truncate text-muted-foreground">{label}</span>
+      <span className="shrink-0 font-semibold text-right">{value}</span>
     </div>
   );
 }
 
 function ReviewSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border p-3 bg-muted/30">
-      <div className="font-semibold text-sm mb-2">{title}</div>
-      <div className="space-y-1">{children}</div>
+    <div className="rounded-md border bg-muted/20 p-3">
+      <div className="mb-2 text-sm font-semibold">{title}</div>
+      <div className="space-y-2">{children}</div>
     </div>
   );
 }
@@ -664,8 +745,8 @@ function CostSummary({
   totalKm: number;
 }) {
   return (
-    <div className="rounded-lg border bg-background p-4 space-y-2">
-      <div className="font-semibold mb-2">Cost breakdown</div>
+    <div className="space-y-2 rounded-md border bg-background p-4">
+      <div className="mb-2 font-semibold">Cost breakdown</div>
       <Row
         label={`Fuel (${fuelLitres.toFixed(1)} L - ${totalKm} KM)`}
         value={formatKES(fuelCost)}
@@ -680,7 +761,7 @@ function CostSummary({
       />
       <Row label={`Lunch (${visitDays}d x ${teamSize})`} value={formatKES(lunchCost)} />
       <Separator className="my-2" />
-      <div className="flex justify-between font-bold text-base">
+      <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 text-base font-bold">
         <span>Grand total</span>
         <span className="text-primary">{formatKES(grandTotal)}</span>
       </div>

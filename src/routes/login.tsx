@@ -35,17 +35,21 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-svh flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-background shadow-lg">
+    <div className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10 p-3 sm:p-4">
+      <div className="w-full max-w-md space-y-5 py-6">
+        <div className="space-y-3 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border bg-card p-2 shadow-md">
             <PlengLogo />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Pleng Limited</h1>
-          <p className="text-sm text-muted-foreground">Sign in to manage site visit requests</p>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Pleng Limited</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sign in to manage site visit requests.
+            </p>
+          </div>
         </div>
-        <Card className="shadow-xl border-border/60">
-          <CardHeader>
+        <Card className="overflow-hidden border-border/70 shadow-xl shadow-slate-950/10">
+          <CardHeader className="border-b bg-muted/20">
             <CardTitle>Welcome back</CardTitle>
             <CardDescription>Enter your credentials to continue</CardDescription>
           </CardHeader>
@@ -60,6 +64,7 @@ function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.co.ke"
+                  autoComplete="email"
                 />
               </div>
               <div className="space-y-2">
@@ -70,13 +75,14 @@ function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
                 />
               </div>
-              <Button type="submit" className="w-full h-11" disabled={submitting}>
+              <Button type="submit" className="h-11 w-full" disabled={submitting}>
                 {submitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
-            <p className="text-center text-sm text-muted-foreground mt-4">
+            <p className="mt-4 text-center text-sm text-muted-foreground">
               No account?{" "}
               <Link to="/register" className="text-primary font-medium hover:underline">
                 Register

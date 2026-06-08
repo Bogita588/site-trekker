@@ -64,16 +64,21 @@ function RegisterPage() {
   };
 
   return (
-    <div className="min-h-svh flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-background shadow-lg">
+    <div className="flex min-h-svh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-accent/10 p-3 sm:p-4">
+      <div className="w-full max-w-md space-y-5 py-6">
+        <div className="space-y-3 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border bg-card p-2 shadow-md">
             <PlengLogo />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Create your Pleng Limited account</h1>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Create your Pleng Limited account</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Register to submit and manage site visit requests.
+            </p>
+          </div>
         </div>
-        <Card className="shadow-xl border-border/60">
-          <CardHeader>
+        <Card className="overflow-hidden border-border/70 shadow-xl shadow-slate-950/10">
+          <CardHeader className="border-b bg-muted/20">
             <CardTitle>Get started</CardTitle>
             <CardDescription>Register to submit site visit requests</CardDescription>
           </CardHeader>
@@ -86,6 +91,7 @@ function RegisterPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="name"
                 />
               </div>
               <div className="space-y-2">
@@ -96,6 +102,7 @@ function RegisterPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
                 />
               </div>
               <div className="space-y-2">
@@ -107,6 +114,7 @@ function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={6}
+                  autoComplete="new-password"
                 />
               </div>
               <div className="space-y-2">
@@ -139,11 +147,11 @@ function RegisterPage() {
                   </p>
                 </div>
               )}
-              <Button type="submit" className="w-full h-11" disabled={submitting}>
+              <Button type="submit" className="h-11 w-full" disabled={submitting}>
                 {submitting ? "Creating…" : "Create account"}
               </Button>
             </form>
-            <p className="text-center text-sm text-muted-foreground mt-4">
+            <p className="mt-4 text-center text-sm text-muted-foreground">
               Already have an account?{" "}
               <Link to="/login" className="text-primary font-medium hover:underline">
                 Sign in

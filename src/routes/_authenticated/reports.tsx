@@ -17,6 +17,19 @@ import { Button } from "@/components/ui/button";
 import { formatKES } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
 import { downloadMonthlyVisitReport, type VisitReportRequest } from "@/lib/pdf-report";
+import {
+  BadgeCheck,
+  BarChart3,
+  CalendarRange,
+  Car,
+  FileDown,
+  MapPinned,
+  ReceiptText,
+  RotateCcw,
+  SlidersHorizontal,
+  Users,
+  XCircle,
+} from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({ meta: [{ title: "Reports" }] }),
@@ -189,37 +202,67 @@ function Reports() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Reports</h1>
-        <p className="text-sm text-muted-foreground">Filter and analyse site visit activity</p>
+      <div className="border-b pb-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Pleng Limited</p>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Reports</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Filter, analyse, and export site visit activity.
+        </p>
       </div>
 
       {isAdmin && (
-        <Card>
-          <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="space-y-1.5">
-              <Label>Monthly PDF report</Label>
+        <Card className="overflow-hidden">
+          <CardContent className="grid gap-4 p-4 sm:grid-cols-[1fr_auto] sm:items-end sm:p-5">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <FileDown className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="font-semibold leading-tight">Monthly PDF report</div>
+                  <p className="text-sm text-muted-foreground">
+                    {monthlyRows.length} visit{monthlyRows.length === 1 ? "" : "s"} in selected
+                    month.
+                  </p>
+                </div>
+              </div>
               <Input
                 type="month"
                 value={reportMonth}
                 onChange={(e) => setReportMonth(e.target.value)}
+                className="sm:max-w-56"
               />
             </div>
             <Button
               type="button"
+              className="w-full sm:w-auto"
               onClick={() =>
                 downloadMonthlyVisitReport(reportMonth, monthlyRows.map(toVisitReportRequest))
               }
               disabled={!reportMonth || monthlyRows.length === 0}
             >
+              <FileDown className="mr-2 h-4 w-4" />
               Download monthly PDF
             </Button>
           </CardContent>
         </Card>
       )}
 
-      <Card>
-        <CardContent className="p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-muted/20">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15 text-accent">
+              <SlidersHorizontal className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base">Report filters</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Narrow the report data by date, status, and people.
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-3 lg:grid-cols-6">
           <div className="space-y-1.5">
             <Label>Visit from</Label>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -256,7 +299,8 @@ function Reports() {
             <Input value={requester} onChange={(e) => setRequester(e.target.value)} />
           </div>
           <div className="col-span-2 md:col-span-3 lg:col-span-6">
-            <Button variant="outline" size="sm" onClick={reset}>
+            <Button variant="outline" size="sm" onClick={reset} className="w-full sm:w-auto">
+              <RotateCcw className="mr-2 h-4 w-4" />
               Reset filters
             </Button>
           </div>
@@ -264,7 +308,7 @@ function Reports() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <ReportCard title="Site visits by county">
+        <ReportCard title="Site visits by county" icon={MapPinned}>
           {byCounty.length === 0 ? (
             <Empty />
           ) : (
@@ -274,7 +318,7 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Monthly expenditure">
+        <ReportCard title="Monthly expenditure" icon={BarChart3}>
           {byMonth.length === 0 ? (
             <Empty />
           ) : (
@@ -282,7 +326,7 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Vehicle usage">
+        <ReportCard title="Vehicle usage" icon={Car}>
           {byVehicle.length === 0 ? (
             <Empty />
           ) : (
@@ -292,7 +336,7 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Team participation (top 10)">
+        <ReportCard title="Team participation (top 10)" icon={Users}>
           {byMember.length === 0 ? (
             <Empty />
           ) : (
@@ -302,22 +346,25 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Approved vs rejected">
-          <Row label="Approved" value={String(approved)} />
-          <Row label="Rejected" value={String(rejected)} />
-          <Row label="Total filtered" value={String(rows.length)} />
+        <ReportCard title="Approved vs rejected" icon={CalendarRange}>
+          <Row label="Approved" value={String(approved)} icon={BadgeCheck} />
+          <Row label="Rejected" value={String(rejected)} icon={XCircle} />
+          <Row label="Total filtered" value={String(rows.length)} icon={ReceiptText} />
         </ReportCard>
 
-        <ReportCard title="Cost per request">
+        <ReportCard title="Cost per request" icon={ReceiptText}>
           {rows.length === 0 ? (
             <Empty />
           ) : (
             rows.slice(0, 8).map((r) => (
-              <div key={r.id} className="flex justify-between items-center text-sm py-1">
-                <span className="truncate mr-2">
+              <div
+                key={r.id}
+                className="flex items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-2 text-sm"
+              >
+                <span className="min-w-0 truncate font-medium">
                   {r.requester_name} · {r.vehicle_name}
                 </span>
-                <span className="flex items-center gap-2">
+                <span className="flex shrink-0 items-center gap-2">
                   <span className="font-semibold">{formatKES(r.total_cost)}</span>
                   <StatusBadge status={r.status} />
                 </span>
@@ -330,24 +377,52 @@ function Reports() {
   );
 }
 
-function ReportCard({ title, children }: { title: string; children: React.ReactNode }) {
+function ReportCard({
+  title,
+  icon: Icon,
+  children,
+}: {
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  children: React.ReactNode;
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-b bg-muted/20">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <Icon className="h-5 w-5" />
+          </div>
+          <CardTitle className="text-base">{title}</CardTitle>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-1">{children}</CardContent>
+      <CardContent className="space-y-2">{children}</CardContent>
     </Card>
   );
 }
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="flex justify-between text-sm py-1">
-      <span className="text-muted-foreground truncate mr-2">{label}</span>
-      <span className="font-medium text-right">{value}</span>
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm hover:bg-muted/40">
+      <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+        {Icon && <Icon className="h-4 w-4 shrink-0 text-primary" />}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="shrink-0 font-semibold text-right">{value}</span>
     </div>
   );
 }
 function Empty() {
-  return <div className="text-sm text-muted-foreground py-4 text-center">No data</div>;
+  return (
+    <div className="rounded-md border border-dashed bg-muted/20 py-8 text-center text-sm text-muted-foreground">
+      No data
+    </div>
+  );
 }

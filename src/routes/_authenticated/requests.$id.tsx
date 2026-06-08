@@ -33,6 +33,13 @@ import {
   Send,
   Pencil,
   FileDown,
+  Trash2,
+  CalendarDays,
+  Car,
+  MapPin,
+  ReceiptText,
+  Share2,
+  UsersRound,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/requests/$id")({
@@ -51,7 +58,9 @@ function RequestDetails() {
   const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
   const [acting, setActing] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["request", id],
@@ -65,8 +74,20 @@ function RequestDetails() {
     },
   });
 
-  if (isLoading) return <div className="text-sm text-muted-foreground">Loading…</div>;
-  if (!data?.req) return <div className="text-sm text-muted-foreground">Request not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="rounded-md border bg-card p-5 text-sm text-muted-foreground shadow-sm">
+        Loading request details…
+      </div>
+    );
+  }
+  if (!data?.req) {
+    return (
+      <div className="rounded-md border bg-card p-5 text-sm text-muted-foreground shadow-sm">
+        Request not found.
+      </div>
+    );
+  }
   const r = data.req;
   const isOwner = r.requester_id === user?.id;
   const canEdit = isOwner && (r.status === "draft" || r.status === "rejected");
@@ -192,12 +213,29 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const handleDelete = async () => {
+    setDeleting(true);
+    const { error } = await supabase.from("site_visit_requests").delete().eq("id", r.id);
+    setDeleting(false);
+    setDeleteOpen(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    toast.success("Request deleted");
+    qc.invalidateQueries({ queryKey: ["all-requests"] });
+    qc.invalidateQueries({ queryKey: ["my-requests"] });
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["reports"] });
+    navigate({ to: isAdmin ? "/all-requests" : "/requests", replace: true });
+  };
+
   const canAct = isAdmin && r.status === "pending";
 
   if (editing && canEdit) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+      <div className="space-y-5">
+        <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
           <ArrowLeft className="h-4 w-4 mr-1" />
           Back to request
         </Button>
@@ -218,30 +256,54 @@ function RequestDetails() {
 
   return (
     <div className="space-y-5">
-      <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/requests" })}>
+      <Button variant="outline" size="sm" onClick={() => navigate({ to: "/requests" })}>
         <ArrowLeft className="h-4 w-4 mr-1" />
         Back
       </Button>
 
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Request #{r.id.slice(0, 8)}</h1>
-          <p className="text-sm text-muted-foreground">Submitted {formatDate(r.created_at)}</p>
+      <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Site visit request
+          </p>
+          <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
+            Request #{r.id.slice(0, 8)}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">Submitted {formatDate(r.created_at)}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => downloadVisitReport(reportRequest)}
+                className="flex-1 sm:flex-none"
+              >
+                <FileDown className="h-4 w-4 mr-2" />
+                Download PDF
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteOpen(true)}
+                className="flex-1 sm:flex-none"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
+              </Button>
+            </>
+          )}
+          {canEdit && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => downloadVisitReport(reportRequest)}
+              onClick={() => setEditing(true)}
+              className="flex-1 sm:flex-none"
             >
-              <FileDown className="h-4 w-4 mr-2" />
-              Download PDF
-            </Button>
-          )}
-          {canEdit && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4 mr-2" />
               Edit request
             </Button>
@@ -251,13 +313,18 @@ function RequestDetails() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Basics</CardTitle>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <CalendarDays className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">Basics</CardTitle>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row label="Requester" value={r.requester_name} />
-            <Row label="Vehicle" value={r.vehicle_name} />
+            <Row label="Vehicle" value={r.vehicle_name} icon={Car} />
             <Row label="Start date" value={formatDate(r.start_date)} />
             <Row label="End date" value={formatDate(r.end_date)} />
             <Row label="Total KM" value={`${Number(r.total_km).toLocaleString()} KM`} />
@@ -265,9 +332,14 @@ function RequestDetails() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Cost breakdown</CardTitle>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15 text-accent">
+                <ReceiptText className="h-5 w-5" />
+              </div>
+              <CardTitle className="text-base">Cost breakdown</CardTitle>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row
@@ -278,7 +350,7 @@ function RequestDetails() {
             <Row label="Breakfast" value={formatKES(r.breakfast_cost)} />
             <Row label="Lunch" value={formatKES(r.lunch_cost)} />
             <Separator className="my-2" />
-            <div className="flex justify-between font-bold">
+            <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 font-bold">
               <span>Grand total</span>
               <span className="text-primary">{formatKES(r.total_cost)}</span>
             </div>
@@ -286,13 +358,18 @@ function RequestDetails() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Projects ({data.projects.length})</CardTitle>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-muted/20">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <MapPin className="h-5 w-5" />
+            </div>
+            <CardTitle className="text-base">Projects ({data.projects.length})</CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
           {data.projects.map((p) => (
-            <div key={p.id} className="p-3 rounded-lg border bg-muted/30">
+            <div key={p.id} className="rounded-md border bg-muted/25 p-3">
               <div className="font-medium">{p.project_name}</div>
               <div className="text-xs text-muted-foreground mt-1">
                 {p.county || "—"} · {p.visit_date ? formatDate(p.visit_date) : "—"}
@@ -303,13 +380,18 @@ function RequestDetails() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Team ({data.team.length})</CardTitle>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-muted/20">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15 text-accent">
+              <UsersRound className="h-5 w-5" />
+            </div>
+            <CardTitle className="text-base">Team ({data.team.length})</CardTitle>
+          </div>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <CardContent className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {data.team.map((m) => (
-            <div key={m.id} className="p-3 rounded-lg border bg-muted/30">
+            <div key={m.id} className="rounded-md border bg-muted/25 p-3">
               <div className="font-medium">{m.member_name}</div>
               {m.department && <div className="text-xs text-muted-foreground">{m.department}</div>}
             </div>
@@ -317,26 +399,36 @@ function RequestDetails() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Share</CardTitle>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-muted/20">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <Share2 className="h-5 w-5" />
+            </div>
+            <CardTitle className="text-base">Share</CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           {canPublish && (
-            <Button type="button" onClick={handlePublish} disabled={publishing}>
+            <Button
+              type="button"
+              onClick={handlePublish}
+              disabled={publishing}
+              className="w-full sm:w-auto"
+            >
               <Send className="h-4 w-4 mr-2" />
               {publishing ? "Publishing..." : "Publish to admins"}
             </Button>
           )}
           {canShare ? (
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
+              <Button asChild variant="outline" className="justify-center">
                 <a href={whatsappLink(msg)} target="_blank" rel="noopener noreferrer">
                   <MessageCircle className="h-4 w-4 mr-2" />
                   Share on WhatsApp
                 </a>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="justify-center">
                 <a href={mailtoLink(msg)}>
                   <Mail className="h-4 w-4 mr-2" />
                   Email
@@ -344,7 +436,7 @@ function RequestDetails() {
               </Button>
             </div>
           ) : (
-            <div className="text-sm text-muted-foreground">
+            <div className="rounded-md border border-dashed bg-muted/20 p-3 text-sm text-muted-foreground">
               Publish this request to admin portals before sharing it by WhatsApp or email.
             </div>
           )}
@@ -352,8 +444,8 @@ function RequestDetails() {
       </Card>
 
       {r.approval_comment && (
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-muted/20">
             <CardTitle className="text-base">Approval comment</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">{r.approval_comment}</CardContent>
@@ -361,8 +453,8 @@ function RequestDetails() {
       )}
 
       {canAct && (
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-muted/20">
             <CardTitle className="text-base">Approval</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -372,7 +464,7 @@ function RequestDetails() {
               onChange={(e) => setComment(e.target.value)}
               rows={3}
             />
-            <div className="flex gap-2">
+            <div className="grid gap-2 sm:flex">
               <Button
                 onClick={() => setConfirm("approve")}
                 className="bg-accent text-accent-foreground hover:bg-accent/90"
@@ -407,15 +499,43 @@ function RequestDetails() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove the request, its project details, and its team members.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} disabled={deleting}>
+              {deleting ? "Deleting..." : "Delete request"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <div className="flex justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-right">{value}</span>
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5">
+      <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+        {Icon && <Icon className="h-4 w-4 shrink-0 text-primary" />}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="shrink-0 font-medium text-right">{value}</span>
     </div>
   );
 }

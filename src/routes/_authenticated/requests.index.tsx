@@ -32,9 +32,9 @@ function MyRequests() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">My Requests</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My Requests</h1>
           <p className="text-sm text-muted-foreground">Site visit requests you have submitted</p>
         </div>
         <Button asChild className="w-full sm:w-auto">
@@ -70,19 +70,19 @@ export function RequestList({ rows }: { rows: any[] }) {
   return (
     <>
       {/* mobile cards */}
-      <div className="grid gap-2 md:hidden">
+      <div className="grid gap-3 md:hidden">
         {rows.map((r) => (
           <Link key={r.id} to="/requests/$id" params={{ id: r.id }} className="block">
-            <Card>
+            <Card className="overflow-hidden">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-medium truncate">{r.requester_name}</div>
-                    <div className="text-xs text-muted-foreground">{r.vehicle_name}</div>
+                    <div className="truncate font-semibold">{r.requester_name}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{r.vehicle_name}</div>
                   </div>
                   <StatusBadge status={r.status} />
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <div className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-muted/45 p-3 text-xs">
                   <div>
                     <div className="text-muted-foreground">Visit period</div>
                     <div className="font-medium">
@@ -101,10 +101,10 @@ export function RequestList({ rows }: { rows: any[] }) {
       </div>
       {/* desktop table */}
       <div className="hidden md:block">
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-0">
             <table className="w-full text-sm">
-              <thead className="text-left text-muted-foreground border-b">
+              <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="p-3">Requester</th>
                   <th className="p-3">Vehicle</th>
@@ -116,7 +116,7 @@ export function RequestList({ rows }: { rows: any[] }) {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-b hover:bg-muted/50 cursor-pointer">
+                  <tr key={r.id} className="cursor-pointer border-b transition hover:bg-primary/5">
                     <td colSpan={6} className="p-0">
                       <Link
                         to="/requests/$id"

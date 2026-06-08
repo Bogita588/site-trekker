@@ -39,10 +39,10 @@ function NavItem({
       to={to}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+        "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-all",
         active
-          ? "bg-primary text-primary-foreground shadow-sm"
-          : "text-foreground/70 hover:bg-muted hover:text-foreground",
+          ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
+          : "text-foreground/70 hover:bg-primary/5 hover:text-primary",
       )}
     >
       <Icon className="h-4 w-4" />
@@ -66,9 +66,9 @@ function MobileNavItem({
     <Link
       to={to}
       className={cn(
-        "flex min-w-[64px] flex-1 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-medium transition-colors",
+        "flex min-w-[64px] flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 py-2 text-[11px] font-semibold transition-all",
         active
-          ? "bg-primary/10 text-primary"
+          ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
@@ -114,14 +114,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-svh bg-muted/30">
+    <div className="min-h-svh">
       {/* Mobile top bar */}
-      <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between gap-2 border-b bg-background/95 backdrop-blur px-4 h-14">
+      <header className="lg:hidden sticky top-0 z-40 flex h-16 items-center justify-between gap-2 border-b bg-card/95 px-4 shadow-sm backdrop-blur">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 overflow-hidden rounded-lg bg-background flex items-center justify-center">
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-md border bg-background shadow-sm">
             <PlengLogo />
           </div>
-          <span className="font-semibold text-sm">Pleng Limited</span>
+          <div>
+            <div className="text-sm font-bold leading-tight">Pleng Limited</div>
+            <div className="text-[11px] leading-tight text-muted-foreground">Site Visit System</div>
+          </div>
         </div>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" onClick={handleSignOut} aria-label="Sign out">
@@ -139,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 z-30 top-14 bg-background">
+        <div className="fixed inset-0 top-16 z-30 bg-background/98 backdrop-blur-sm lg:hidden">
           {nav}
           <div className="px-3 pt-3 border-t mt-2">
             <div className="px-3 py-2 text-xs text-muted-foreground">
@@ -154,9 +157,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="lg:flex">
         {/* Desktop sidebar */}
-        <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r bg-background">
+        <aside className="hidden border-r bg-card/95 shadow-sm lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
           <div className="flex items-center gap-2 px-4 h-16 border-b">
-            <div className="h-10 w-10 overflow-hidden rounded-lg bg-background flex items-center justify-center">
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-md border bg-background shadow-sm">
               <PlengLogo />
             </div>
             <div>
@@ -178,13 +181,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="lg:pl-64 flex-1 min-h-svh pb-28 lg:pb-8">
-          <div className="mx-auto max-w-6xl p-4 lg:p-8">{children}</div>
+        <main className="min-h-svh flex-1 pb-28 lg:pb-8 lg:pl-64">
+          <div className="mx-auto max-w-6xl p-3 sm:p-5 lg:p-8">{children}</div>
         </main>
       </div>
 
       <nav
-        className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur"
+        className="fixed inset-x-3 bottom-3 z-40 rounded-md border bg-card/95 p-1.5 pb-[calc(env(safe-area-inset-bottom)+0.375rem)] shadow-xl shadow-slate-950/10 backdrop-blur lg:hidden"
         aria-label="Primary navigation"
       >
         <div className="flex gap-1 overflow-x-auto">

@@ -124,6 +124,7 @@ export type Database = {
           id: string
           lunch_cost: number
           lunch_rate: number
+          published_at: string | null
           rejected_at: string | null
           request_date: string
           requester_id: string
@@ -152,6 +153,7 @@ export type Database = {
           id?: string
           lunch_cost?: number
           lunch_rate?: number
+          published_at?: string | null
           rejected_at?: string | null
           request_date?: string
           requester_id: string
@@ -180,6 +182,7 @@ export type Database = {
           id?: string
           lunch_cost?: number
           lunch_rate?: number
+          published_at?: string | null
           rejected_at?: string | null
           request_date?: string
           requester_id?: string

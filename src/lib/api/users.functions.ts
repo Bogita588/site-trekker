@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import process from "node:process";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -11,6 +12,22 @@ async function assertAdmin(supabase: any, userId: string) {
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Forbidden: admin only");
+}
+
+function getAppBaseUrl() {
+  const configuredUrl =
+    process.env.APP_BASE_URL ||
+    process.env.SITE_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL;
+  const fallbackUrl = import.meta.env.VITE_APP_BASE_URL || import.meta.env.VITE_SITE_URL;
+  const url = configuredUrl || fallbackUrl;
+
+  if (!url) {
+    throw new Error("Missing APP_BASE_URL. Set it to your Vercel app URL before sending invites.");
+  }
+
+  return url.startsWith("http") ? url.replace(/\/$/, "") : `https://${url.replace(/\/$/, "")}`;
 }
 
 export const listUsers = createServerFn({ method: "GET" })
@@ -61,7 +78,8 @@ export const inviteUser = createServerFn({ method: "POST" })
     const { data: invited, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
       data.email,
       {
-        data: { full_name: data.full_name, requested_role: "requester" },
+        redirectTo: `${getAppBaseUrl()}/dashboard`,
+        data: { full_name: data.full_name, requested_role: data.role },
       },
     );
     if (error) throw new Error(error.message);
@@ -87,6 +105,12 @@ export const inviteUser = createServerFn({ method: "POST" })
           .eq("role", "requester");
       }
     }
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", newUserId);
+    const { error: roleError } = await supabaseAdmin
+      .from("user_roles")
+      .insert({ user_id: newUserId, role: data.role });
+    if (roleError) throw new Error(roleError.message);
+
     return { ok: true, userId: newUserId };
   });
 

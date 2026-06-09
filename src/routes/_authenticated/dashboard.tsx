@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
+
 function StatCard({
   icon: Icon,
   label,

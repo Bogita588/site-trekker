@@ -28,10 +28,20 @@ function LoginPage() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setSubmitting(false);
-    if (error) toast.error(error.message);
-    else toast.success("Welcome back");
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) toast.error(error.message);
+      else toast.success("Welcome back");
+    } catch (error) {
+      console.error("[Login] Supabase sign-in failed", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not reach the authentication service. Please refresh and try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

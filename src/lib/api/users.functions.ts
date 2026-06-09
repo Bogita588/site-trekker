@@ -132,6 +132,13 @@ export const deleteUser = createServerFn({ method: "POST" })
       throw new Error("You cannot delete your own account");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { error: clearApprovalsError } = await supabaseAdmin
+      .from("site_visit_requests")
+      .update({ approved_by: null })
+      .eq("approved_by", data.user_id);
+    if (clearApprovalsError) throw new Error(clearApprovalsError.message);
+
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
     if (error) throw new Error(error.message);
     return { ok: true };

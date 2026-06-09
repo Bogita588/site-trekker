@@ -79,7 +79,7 @@ export const inviteUser = createServerFn({ method: "POST" })
       data.email,
       {
         redirectTo: `${getAppBaseUrl()}/dashboard`,
-        data: { full_name: data.full_name, requested_role: data.role },
+        data: { full_name: data.full_name, requested_role: "requester" },
       },
     );
     if (error) throw new Error(error.message);
@@ -95,7 +95,7 @@ export const inviteUser = createServerFn({ method: "POST" })
     if (data.role === "admin") {
       const { error: rErr } = await supabaseAdmin
         .from("user_roles")
-        .upsert({ user_id: newUserId, role: "admin" }, { onConflict: "user_id,role" });
+        .upsert({ user_id: newUserId, role: "admin" }, { onConflict: "user_id" });
       // Some schemas only allow one role per user — clean any 'requester' row
       if (!rErr) {
         await supabaseAdmin
@@ -105,10 +105,9 @@ export const inviteUser = createServerFn({ method: "POST" })
           .eq("role", "requester");
       }
     }
-    await supabaseAdmin.from("user_roles").delete().eq("user_id", newUserId);
     const { error: roleError } = await supabaseAdmin
       .from("user_roles")
-      .insert({ user_id: newUserId, role: data.role });
+      .upsert({ user_id: newUserId, role: data.role }, { onConflict: "user_id" });
     if (roleError) throw new Error(roleError.message);
 
     return { ok: true, userId: newUserId };

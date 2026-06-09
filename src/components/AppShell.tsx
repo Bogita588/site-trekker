@@ -9,6 +9,7 @@ import {
   Menu,
   X,
   Inbox,
+  Users as UsersIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -97,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/requests", icon: ListChecks, label: "Requests" },
     ...(isAdmin ? [{ to: "/all-requests", icon: Inbox, label: "Approvals" }] : []),
     { to: "/reports", icon: BarChart3, label: "Reports" },
+    ...(isAdmin ? [{ to: "/users", icon: UsersIcon, label: "Users" }] : []),
     ...(isAdmin ? [{ to: "/settings", icon: Settings, label: "Settings" }] : []),
   ];
 

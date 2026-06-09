@@ -83,6 +83,29 @@ const EMPTY_PROJECT: ProjectInput = {
 
 const EMPTY_MEMBER: MemberInput = { member_name: "", department: "" };
 
+interface PersistedRequestFormData {
+  step: number;
+  requesterName: string;
+  vehicleName: string;
+  startDate: string;
+  endDate: string;
+  projects: ProjectInput[];
+  totalKm: number | "";
+  members: MemberInput[];
+  fuelRate: number;
+  fuelConsumption: number;
+  accommodationRate: number;
+  breakfastRate: number;
+  lunchRate: number;
+  overnightDays: number | "";
+}
+
+const REQUEST_FORM_DRAFT_VERSION = 1;
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
 export function RequestForm({
   mode,
   requestId,
@@ -128,6 +151,59 @@ export function RequestForm({
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [persistenceReady, setPersistenceReady] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState(false);
+
+  const persistenceKey = useMemo(() => {
+    const scope = mode === "edit" && requestId ? `edit:${requestId}` : "create";
+    return `site-trekker:request-form:${REQUEST_FORM_DRAFT_VERSION}:${user?.id ?? "anonymous"}:${scope}`;
+  }, [mode, requestId, user?.id]);
+
+  useEffect(() => {
+    setPersistenceReady(false);
+    setRestoredDraft(false);
+
+    if (!isBrowser()) {
+      return;
+    }
+
+    const stored = window.localStorage.getItem(persistenceKey);
+    if (!stored) {
+      setPersistenceReady(true);
+      return;
+    }
+
+    try {
+      const draft = JSON.parse(stored) as Partial<PersistedRequestFormData>;
+      setStep(Math.min(Math.max(Number(draft.step) || 0, 0), STEPS.length - 1));
+      setRequesterName(draft.requesterName ?? initialData?.requesterName ?? "");
+      setVehicleName(draft.vehicleName ?? initialData?.vehicleName ?? "");
+      setStartDate(draft.startDate ?? initialData?.startDate ?? "");
+      setEndDate(draft.endDate ?? initialData?.endDate ?? "");
+      setProjects(
+        Array.isArray(draft.projects) && draft.projects.length
+          ? draft.projects
+          : [{ ...EMPTY_PROJECT }],
+      );
+      setTotalKm(draft.totalKm ?? initialData?.totalKm ?? "");
+      setMembers(
+        Array.isArray(draft.members) && draft.members.length
+          ? draft.members
+          : [{ ...EMPTY_MEMBER }],
+      );
+      setFuelRate(draft.fuelRate ?? initialData?.fuelRate ?? 233);
+      setAccommodationRate(draft.accommodationRate ?? initialData?.accommodationRate ?? 5000);
+      setBreakfastRate(draft.breakfastRate ?? initialData?.breakfastRate ?? 500);
+      setLunchRate(draft.lunchRate ?? initialData?.lunchRate ?? 1000);
+      setOvernightDays(draft.overnightDays ?? initialData?.overnightDays ?? "");
+      setFuelConsumption(draft.fuelConsumption ?? initialData?.fuelConsumption ?? 10);
+      setRestoredDraft(true);
+    } catch {
+      window.localStorage.removeItem(persistenceKey);
+    } finally {
+      setPersistenceReady(true);
+    }
+  }, [initialData, persistenceKey]);
 
   useEffect(() => {
     if (mode === "create" && profile?.full_name && !requesterName) {
@@ -136,14 +212,56 @@ export function RequestForm({
   }, [mode, profile, requesterName]);
 
   useEffect(() => {
-    if (!initialData && settings) {
+    if (!initialData && settings && !restoredDraft) {
       setFuelRate(Number(settings.fuel_rate));
       setAccommodationRate(Number(settings.accommodation_rate));
       setBreakfastRate(Number(settings.breakfast_rate));
       setLunchRate(Number(settings.lunch_rate));
       setFuelConsumption(Number(settings.fuel_consumption_km_per_litre) || 10);
     }
-  }, [initialData, settings]);
+  }, [initialData, restoredDraft, settings]);
+
+  useEffect(() => {
+    if (!isBrowser() || !persistenceReady) {
+      return;
+    }
+
+    const draft: PersistedRequestFormData = {
+      step,
+      requesterName,
+      vehicleName,
+      startDate,
+      endDate,
+      projects,
+      totalKm,
+      members,
+      fuelRate,
+      fuelConsumption,
+      accommodationRate,
+      breakfastRate,
+      lunchRate,
+      overnightDays,
+    };
+
+    window.localStorage.setItem(persistenceKey, JSON.stringify(draft));
+  }, [
+    accommodationRate,
+    breakfastRate,
+    endDate,
+    fuelConsumption,
+    fuelRate,
+    lunchRate,
+    members,
+    overnightDays,
+    persistenceKey,
+    persistenceReady,
+    projects,
+    requesterName,
+    startDate,
+    step,
+    totalKm,
+    vehicleName,
+  ]);
 
   const totalKmValue = Number(totalKm);
   const totalKmNumber = Number.isFinite(totalKmValue) ? totalKmValue : 0;
@@ -305,6 +423,9 @@ export function RequestForm({
           : "Request updated as draft"
         : "Draft request saved",
     );
+    if (isBrowser()) {
+      window.localStorage.removeItem(persistenceKey);
+    }
     if (onSaved) onSaved(savedRequestId);
     else navigate({ to: "/requests/$id", params: { id: savedRequestId } });
   };

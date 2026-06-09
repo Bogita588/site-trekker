@@ -18,8 +18,9 @@ Set these in Vercel Project Settings -> Environment Variables:
 - `VITE_SUPABASE_PROJECT_ID`
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-Only add `SUPABASE_SERVICE_ROLE_KEY` if you use server functions that import `src/integrations/supabase/client.server.ts`.
+`SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
 ## Database Migration
 

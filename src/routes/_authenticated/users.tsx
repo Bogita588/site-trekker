@@ -62,7 +62,12 @@ function UsersPage() {
     if (!loading && !isAdmin) navigate({ to: "/dashboard", replace: true });
   }, [isAdmin, loading, navigate]);
 
-  const { data: users, isLoading } = useQuery({
+  const {
+    data: users,
+    error: usersError,
+    isError: usersIsError,
+    isLoading,
+  } = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => list(),
     enabled: isAdmin,
@@ -80,7 +85,7 @@ function UsersPage() {
       setInviteOpen(false);
       qc.invalidateQueries({ queryKey: ["admin-users"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(getUserAdminErrorMessage(e)),
   });
 
   const updateMut = useMutation({
@@ -91,7 +96,7 @@ function UsersPage() {
       setEditing(null);
       qc.invalidateQueries({ queryKey: ["admin-users"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(getUserAdminErrorMessage(e)),
   });
 
   const deleteMut = useMutation({
@@ -101,7 +106,7 @@ function UsersPage() {
       setDeleting(null);
       qc.invalidateQueries({ queryKey: ["admin-users"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(getUserAdminErrorMessage(e)),
   });
 
   return (
@@ -138,6 +143,13 @@ function UsersPage() {
         <CardContent className="p-0">
           {isLoading ? (
             <div className="p-6 text-sm text-muted-foreground">Loading users…</div>
+          ) : usersIsError ? (
+            <div className="space-y-2 p-6">
+              <div className="text-sm font-semibold text-destructive">Could not load users</div>
+              <p className="text-sm text-muted-foreground">
+                {getUserAdminErrorMessage(usersError)}
+              </p>
+            </div>
           ) : !users || users.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">No users yet.</div>
           ) : (
@@ -241,6 +253,14 @@ function UsersPage() {
       </AlertDialog>
     </div>
   );
+}
+
+function getUserAdminErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes("SUPABASE_SERVICE_ROLE_KEY")) {
+    return "User administration is not configured on this deployment. Add SUPABASE_SERVICE_ROLE_KEY to the production environment variables, then redeploy.";
+  }
+  return message || "User administration failed. Please try again.";
 }
 
 function InviteDialog({

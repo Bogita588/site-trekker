@@ -14,7 +14,7 @@ function createSupabaseAdminClient() {
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
       ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set the Supabase environment variables before starting the app.`;
+    const message = `Missing Supabase server environment variable(s): ${missing.join(', ')}. Add them to your deployment provider environment variables and redeploy. User administration requires SUPABASE_SERVICE_ROLE_KEY on the server.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }

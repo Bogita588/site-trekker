@@ -22,6 +22,8 @@ Set these in Vercel Project Settings -> Environment Variables:
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
+If you add or change environment variables after a deployment, redeploy the app. Make sure the variable is added to the same environment that serves the URL you are testing: Production for the live production URL, Preview for preview deployments.
+
 ## Database Migration
 
 Before deploying, run the Supabase migration that adds `travel_date`:

@@ -1,0 +1,138 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function assertAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Forbidden: admin only");
+}
+
+export const listUsers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (error) throw new Error(error.message);
+
+    const ids = list.users.map((u) => u.id);
+    const [{ data: profiles }, { data: roles }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, full_name, email").in("id", ids),
+      supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids),
+    ]);
+    const pmap = new Map((profiles ?? []).map((p) => [p.id, p]));
+    const rmap = new Map((roles ?? []).map((r) => [r.user_id, r.role]));
+
+    return list.users.map((u) => ({
+      id: u.id,
+      email: u.email ?? pmap.get(u.id)?.email ?? "",
+      full_name: pmap.get(u.id)?.full_name ?? null,
+      role: (rmap.get(u.id) as "admin" | "requester" | undefined) ?? "requester",
+      created_at: u.created_at,
+      last_sign_in_at: u.last_sign_in_at ?? null,
+      invited_at: u.invited_at ?? null,
+      email_confirmed_at: u.email_confirmed_at ?? null,
+    }));
+  });
+
+export const inviteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      email: z.string().email().max(255),
+      full_name: z.string().min(1).max(255),
+      role: z.enum(["admin", "requester"]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: invited, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
+      data.email,
+      {
+        data: { full_name: data.full_name, requested_role: "requester" },
+      },
+    );
+    if (error) throw new Error(error.message);
+    const newUserId = invited.user?.id;
+    if (!newUserId) throw new Error("Failed to create user");
+
+    // Ensure profile reflects provided name
+    await supabaseAdmin
+      .from("profiles")
+      .upsert({ id: newUserId, full_name: data.full_name, email: data.email });
+
+    // Override role if admin requested
+    if (data.role === "admin") {
+      const { error: rErr } = await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: newUserId, role: "admin" }, { onConflict: "user_id,role" });
+      // Some schemas only allow one role per user — clean any 'requester' row
+      if (!rErr) {
+        await supabaseAdmin
+          .from("user_roles")
+          .delete()
+          .eq("user_id", newUserId)
+          .eq("role", "requester");
+      }
+    }
+    return { ok: true, userId: newUserId };
+  });
+
+export const updateUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      user_id: z.string().uuid(),
+      full_name: z.string().min(1).max(255).optional(),
+      role: z.enum(["admin", "requester"]).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (data.full_name !== undefined) {
+      const { error } = await supabaseAdmin
+        .from("profiles")
+        .update({ full_name: data.full_name })
+        .eq("id", data.user_id);
+      if (error) throw new Error(error.message);
+    }
+    if (data.role !== undefined) {
+      if (data.user_id === context.userId && data.role !== "admin") {
+        throw new Error("You cannot remove your own admin role");
+      }
+      await supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id);
+      const { error } = await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: data.user_id, role: data.role });
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const deleteUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ user_id: z.string().uuid() }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    if (data.user_id === context.userId) {
+      throw new Error("You cannot delete your own account");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.user_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

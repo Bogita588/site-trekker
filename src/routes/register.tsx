@@ -15,6 +15,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PlengLogo } from "@/components/PlengLogo";
+import { getAppRedirectUrl } from "@/lib/app-url";
 
 export const Route = createFileRoute("/register")({
   head: () => ({ meta: [{ title: "Register | Pleng Limited" }] }),
@@ -50,7 +51,7 @@ function RegisterPage() {
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: getAppRedirectUrl("/dashboard"),
         data: {
           full_name: fullName.trim(),
           requested_role: accountType,

@@ -16,6 +16,11 @@ dist-ssr
 .nitro
 *.local
 
+# Self-hosted Supabase runtime files and generated secrets
+/self-hosted-supabase/
+/site-trekker-supabase/
+infra/self-hosted-supabase/runtime/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

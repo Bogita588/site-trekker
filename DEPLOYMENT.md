@@ -2,6 +2,8 @@
 
 This TanStack Start app is configured for Vercel with Nitro.
 
+For the self-hosted Supabase setup, see [SELF_HOSTED_SUPABASE.md](./SELF_HOSTED_SUPABASE.md).
+
 ## Vercel Settings
 
 - Install command: `npm install`
@@ -20,22 +22,34 @@ Set these in Vercel Project Settings -> Environment Variables:
 - `SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `APP_BASE_URL`
+- `VITE_APP_BASE_URL`
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
-`APP_BASE_URL` is required for admin invites. Set it to the public Vercel app URL, for example `https://your-app.vercel.app`. Supabase invite emails use this value as their redirect target.
+Set both `APP_BASE_URL` and `VITE_APP_BASE_URL` to `https://site-trekker.vercel.app`.
+
+`APP_BASE_URL` is used by server-side admin invites. `VITE_APP_BASE_URL` is used by the browser registration flow. If either value is missing, the app falls back to `https://site-trekker.vercel.app` for invite and signup verification redirects.
 
 If you add or change environment variables after a deployment, redeploy the app. Make sure the variable is added to the same environment that serves the URL you are testing: Production for the live production URL, Preview for preview deployments.
 
-## Supabase Auth URLs
+## Supabase Auth URLs and SMTP
 
-In Supabase Dashboard -> Authentication -> URL Configuration:
+For self-hosted Supabase, Auth settings are configured in the Supabase Docker `.env`, not in a hosted Supabase dashboard. Use:
+
+- `SITE_URL=https://site-trekker.vercel.app`
+- `ADDITIONAL_REDIRECT_URLS=https://site-trekker.vercel.app/dashboard,https://site-trekker.vercel.app/login,https://site-trekker.vercel.app/register`
+- `SMTP_ADMIN_EMAIL=pleng@pleng.net`
+- `SMTP_SENDER_NAME=Pleng Limited`
+
+See `infra/self-hosted-supabase/site-trekker.supabase.env.example`.
+
+For hosted Supabase projects, configure the equivalent values in Supabase Dashboard -> Authentication:
 
 - Set Site URL to your Vercel app URL.
-- Add your Vercel callback paths to Redirect URLs, including `https://your-app.vercel.app/dashboard`.
+- Add your Vercel callback paths to Redirect URLs, including `https://site-trekker.vercel.app/dashboard`.
 - Remove old Lovable URLs from the allow list if this app should no longer route users there.
 
-If invite emails still show Lovable branding, update Supabase Authentication email templates or SMTP settings in the Supabase dashboard. The app controls the redirect target, but Supabase controls the sender/template branding.
+For hosted Supabase SMTP Settings, enable custom SMTP and use `pleng@pleng.net` as the sender address. The app controls the invite and verification redirect targets, but Supabase controls the sender address and email template branding.
 
 ## Database Migration
 

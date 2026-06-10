@@ -6,7 +6,8 @@ import { defineConfig, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ mode }) => {
-  const loadedEnv = loadEnv(mode, process.cwd(), "VITE_");
+  const publicEnvPrefixes = ["VITE_", "NEXT_PUBLIC_"];
+  const loadedEnv = loadEnv(mode, process.cwd(), publicEnvPrefixes);
   const envDefine = Object.fromEntries(
     Object.entries(loadedEnv).map(([key, value]) => [
       `import.meta.env.${key}`,
@@ -15,6 +16,7 @@ export default defineConfig(({ mode }) => {
   );
 
   return {
+    envPrefix: publicEnvPrefixes,
     server: { host: "::", port: 8080 },
     css: { transformer: "lightningcss" },
     define: envDefine,

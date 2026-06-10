@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import process from "node:process";
 import { z } from "zod";
+import { normalizeAppBaseUrl, SITE_TREKKER_APP_BASE_URL } from "@/lib/app-url";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertAdmin(supabase: any, userId: string) {
@@ -21,13 +22,7 @@ function getAppBaseUrl() {
     process.env.VERCEL_PROJECT_PRODUCTION_URL ||
     process.env.VERCEL_URL;
   const fallbackUrl = import.meta.env.VITE_APP_BASE_URL || import.meta.env.VITE_SITE_URL;
-  const url = configuredUrl || fallbackUrl;
-
-  if (!url) {
-    throw new Error("Missing APP_BASE_URL. Set it to your Vercel app URL before sending invites.");
-  }
-
-  return url.startsWith("http") ? url.replace(/\/$/, "") : `https://${url.replace(/\/$/, "")}`;
+  return normalizeAppBaseUrl(configuredUrl || fallbackUrl || SITE_TREKKER_APP_BASE_URL);
 }
 
 export const listUsers = createServerFn({ method: "GET" })

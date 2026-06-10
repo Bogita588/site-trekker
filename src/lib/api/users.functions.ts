@@ -78,7 +78,7 @@ export const inviteUser = createServerFn({ method: "POST" })
     const { data: invited, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(
       data.email,
       {
-        redirectTo: `${getAppBaseUrl()}/dashboard`,
+        redirectTo: `${getAppBaseUrl()}/set-password`,
         data: { full_name: data.full_name, requested_role: "requester" },
       },
     );

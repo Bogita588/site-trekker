@@ -8,14 +8,26 @@ export interface ShareRequest {
   end_date: string;
   total_km: number;
   fuel_litres: number;
+  fuel_type?: string | null;
   fuel_cost: number;
   hire_vehicle_cost?: number;
   accommodation_cost: number;
+  breakfast_servings?: number | null;
   breakfast_cost: number;
+  lunch_servings?: number | null;
   lunch_cost: number;
   total_cost: number;
-  projects: { project_name: string; county: string | null }[];
+  projects: {
+    project_name: string;
+    county: string | null;
+    estimated_time_hours?: number | string | null;
+  }[];
   team: { member_name: string; department: string | null }[];
+}
+
+function mealLabel(label: string, servings: number | null | undefined) {
+  if (servings === null || servings === undefined) return label;
+  return `${label} (${servings} serving${servings === 1 ? "" : "s"})`;
 }
 
 export function buildMessage(r: ShareRequest, approvalUrl: string): string {
@@ -26,7 +38,14 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   lines.push(`Visit period: ${formatDate(r.start_date)} to ${formatDate(r.end_date)}`);
   lines.push("");
   lines.push("*Projects:*");
-  r.projects.forEach((p) => lines.push(`• ${p.project_name} (${p.county ?? "—"})`));
+  r.projects.forEach((p) => {
+    const estimatedTime = Number(p.estimated_time_hours ?? 0);
+    lines.push(
+      `• ${p.project_name} (${p.county ?? "—"})${
+        estimatedTime > 0 ? ` — ${estimatedTime} hr` : ""
+      }`,
+    );
+  });
   lines.push("");
   lines.push("*Team:*");
   r.team.forEach((m) =>
@@ -34,13 +53,15 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   );
   lines.push("");
   lines.push(`Total KM: ${r.total_km}`);
-  lines.push(`Fuel: ${r.fuel_litres.toFixed(1)} L — ${formatKES(r.fuel_cost)}`);
+  lines.push(
+    `Fuel (${r.fuel_type ?? "diesel"}): ${r.fuel_litres.toFixed(1)} L — ${formatKES(r.fuel_cost)}`,
+  );
   if (Number(r.hire_vehicle_cost ?? 0) > 0) {
     lines.push(`Hire vehicle: ${formatKES(Number(r.hire_vehicle_cost))}`);
   }
   lines.push(`Accommodation: ${formatKES(r.accommodation_cost)}`);
-  lines.push(`Breakfast: ${formatKES(r.breakfast_cost)}`);
-  lines.push(`Lunch: ${formatKES(r.lunch_cost)}`);
+  lines.push(`${mealLabel("Breakfast", r.breakfast_servings)}: ${formatKES(r.breakfast_cost)}`);
+  lines.push(`${mealLabel("Lunch", r.lunch_servings)}: ${formatKES(r.lunch_cost)}`);
   lines.push(`*Grand Total: ${formatKES(r.total_cost)}*`);
   lines.push("");
   lines.push(`View request: ${approvalUrl}`);

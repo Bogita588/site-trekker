@@ -49,6 +49,21 @@ export const Route = createFileRoute("/_authenticated/requests/$id")({
 
 type SiteVisitRequestUpdate = TablesUpdate<"site_visit_requests">;
 
+function mealServingsFromCost(
+  servings: number | string | null | undefined,
+  cost: number | string | null | undefined,
+  rate: number | string | null | undefined,
+) {
+  const explicitServings = Number(servings ?? 0);
+  if (Number.isFinite(explicitServings) && explicitServings > 0) return explicitServings;
+
+  const rateNumber = Number(rate ?? 0);
+  if (rateNumber <= 0) return 0;
+
+  const calculated = Number(cost ?? 0) / rateNumber;
+  return Number.isFinite(calculated) ? calculated : 0;
+}
+
 function RequestDetails() {
   const { id } = Route.useParams();
   const { user, isAdmin } = useAuth();
@@ -108,6 +123,14 @@ function RequestDetails() {
   const canEdit = isAdmin || (isOwner && (r.status === "draft" || r.status === "rejected"));
   const canPublish = isOwner && r.status === "draft";
   const canShare = r.status !== "draft";
+  const fuelType = r.fuel_type === "petrol" ? "petrol" : "diesel";
+  const selectedFuelRate = Number(r.fuel_rate);
+  const breakfastServings = mealServingsFromCost(
+    r.breakfast_servings,
+    r.breakfast_cost,
+    r.breakfast_rate,
+  );
+  const lunchServings = mealServingsFromCost(r.lunch_servings, r.lunch_cost, r.lunch_rate);
 
   const formInitialData: RequestFormInitialData = {
     requesterName: r.requester_name,
@@ -122,17 +145,24 @@ function RequestDetails() {
       description: p.description ?? "",
       county: p.county ?? "",
       visit_date: p.visit_date ?? "",
+      estimated_time_hours: Number(p.estimated_time_hours ?? 0) || "",
     })),
     totalKm: Number(r.total_km),
     members: data.team.map((m) => ({
       member_name: m.member_name,
       department: m.department ?? "",
     })),
-    fuelRate: Number(r.fuel_rate),
+    fuelType,
+    fuelRate: selectedFuelRate,
+    ...(fuelType === "petrol"
+      ? { petrolRate: selectedFuelRate }
+      : { dieselRate: selectedFuelRate }),
     fuelConsumption: Number(r.fuel_litres) > 0 ? Number(r.total_km) / Number(r.fuel_litres) : 10,
     accommodationRate: Number(r.accommodation_rate),
     breakfastRate: Number(r.breakfast_rate),
     lunchRate: Number(r.lunch_rate),
+    breakfastServings,
+    lunchServings,
     overnightDays: Number(r.accommodation_days),
   };
 
@@ -144,11 +174,14 @@ function RequestDetails() {
     end_date: r.end_date,
     total_km: r.total_km,
     fuel_litres: r.fuel_litres,
+    fuel_type: fuelType,
     fuel_cost: r.fuel_cost,
     hire_vehicle_cost: r.hire_vehicle_cost,
     accommodation_days: r.accommodation_days,
     accommodation_cost: r.accommodation_cost,
+    breakfast_servings: breakfastServings,
     breakfast_cost: r.breakfast_cost,
+    lunch_servings: lunchServings,
     lunch_cost: r.lunch_cost,
     total_cost: r.total_cost,
     status: r.status,
@@ -160,6 +193,7 @@ function RequestDetails() {
       county: p.county,
       description: p.description,
       visit_date: p.visit_date,
+      estimated_time_hours: p.estimated_time_hours,
     })),
     team: data.team.map((m) => ({ member_name: m.member_name, department: m.department })),
   };
@@ -174,13 +208,20 @@ function RequestDetails() {
       end_date: r.end_date,
       total_km: Number(r.total_km),
       fuel_litres: Number(r.fuel_litres),
+      fuel_type: fuelType,
       fuel_cost: Number(r.fuel_cost),
       hire_vehicle_cost: Number(r.hire_vehicle_cost),
       accommodation_cost: Number(r.accommodation_cost),
+      breakfast_servings: breakfastServings,
       breakfast_cost: Number(r.breakfast_cost),
+      lunch_servings: lunchServings,
       lunch_cost: Number(r.lunch_cost),
       total_cost: Number(r.total_cost),
-      projects: data.projects.map((p) => ({ project_name: p.project_name, county: p.county })),
+      projects: data.projects.map((p) => ({
+        project_name: p.project_name,
+        county: p.county,
+        estimated_time_hours: p.estimated_time_hours,
+      })),
       team: data.team.map((m) => ({ member_name: m.member_name, department: m.department })),
     },
     approvalUrl,
@@ -370,15 +411,21 @@ function RequestDetails() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <Row
-              label={`Fuel (${Number(r.fuel_litres).toFixed(1)} L · ${r.total_km} KM)`}
+              label={`Fuel (${fuelType}, ${Number(r.fuel_litres).toFixed(1)} L · ${r.total_km} KM)`}
               value={formatKES(r.fuel_cost)}
             />
             {Number(r.hire_vehicle_cost) > 0 && (
               <Row label="Hire vehicle" value={formatKES(r.hire_vehicle_cost)} />
             )}
             <Row label="Accommodation" value={formatKES(r.accommodation_cost)} />
-            <Row label="Breakfast" value={formatKES(r.breakfast_cost)} />
-            <Row label="Lunch" value={formatKES(r.lunch_cost)} />
+            <Row
+              label={`Breakfast (${breakfastServings} serving${breakfastServings === 1 ? "" : "s"})`}
+              value={formatKES(r.breakfast_cost)}
+            />
+            <Row
+              label={`Lunch (${lunchServings} serving${lunchServings === 1 ? "" : "s"})`}
+              value={formatKES(r.lunch_cost)}
+            />
             <Separator className="my-2" />
             <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 font-bold">
               <span>Grand total</span>
@@ -403,6 +450,9 @@ function RequestDetails() {
               <div className="font-medium">{p.project_name}</div>
               <div className="text-xs text-muted-foreground mt-1">
                 {p.county || "—"} · {p.visit_date ? formatDate(p.visit_date) : "—"}
+                {Number(p.estimated_time_hours ?? 0) > 0
+                  ? ` · ${Number(p.estimated_time_hours)} hr`
+                  : ""}
               </div>
               {p.description && <div className="text-sm mt-2">{p.description}</div>}
             </div>

@@ -50,6 +50,7 @@ export interface ProjectInput {
   description: string;
   county: string;
   visit_date: string;
+  estimated_time_hours: number | "";
 }
 
 export interface MemberInput {
@@ -68,11 +69,16 @@ export interface RequestFormInitialData {
   projects: ProjectInput[];
   totalKm: number;
   members: MemberInput[];
+  fuelType?: FuelType;
   fuelRate: number;
+  petrolRate?: number;
+  dieselRate?: number;
   fuelConsumption: number;
   accommodationRate: number;
   breakfastRate: number;
   lunchRate: number;
+  breakfastServings?: number;
+  lunchServings?: number;
   overnightDays: number;
 }
 
@@ -89,6 +95,7 @@ const STEP_ICONS = [ClipboardList, MapPinned, UsersRound, WalletCards, Eye];
 const HIRE_VEHICLE_SELECT_VALUE = "__hire_vehicle__";
 
 type VehicleChoice = "company" | "hire";
+type FuelType = "diesel" | "petrol";
 type VehicleAvailabilityRow =
   Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
 type SiteVisitRequestInsert = TablesInsert<"site_visit_requests">;
@@ -108,6 +115,7 @@ const EMPTY_PROJECT: ProjectInput = {
   description: "",
   county: "",
   visit_date: "",
+  estimated_time_hours: "",
 };
 
 const EMPTY_MEMBER: MemberInput = { member_name: "", department: "" };
@@ -124,15 +132,19 @@ interface PersistedRequestFormData {
   projects: ProjectInput[];
   totalKm: number | "";
   members: MemberInput[];
-  fuelRate: number;
+  fuelType: FuelType;
+  petrolRate: number;
+  dieselRate: number;
   fuelConsumption: number;
   accommodationRate: number;
   breakfastRate: number;
   lunchRate: number;
+  breakfastServings: number | "";
+  lunchServings: number | "";
   overnightDays: number | "";
 }
 
-const REQUEST_FORM_DRAFT_VERSION = 2;
+const REQUEST_FORM_DRAFT_VERSION = 3;
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -164,8 +176,7 @@ export function RequestForm({
   const [requesterName, setRequesterName] = useState(initialData?.requesterName ?? "");
   const [vehicleId, setVehicleId] = useState<string | null>(initialData?.vehicleId ?? null);
   const [vehicleName, setVehicleName] = useState(initialData?.vehicleName ?? "");
-  const [vehicleChoice, setVehicleChoice] =
-    useState<VehicleChoice>(inferredInitialVehicleChoice);
+  const [vehicleChoice, setVehicleChoice] = useState<VehicleChoice>(inferredInitialVehicleChoice);
   const [hireVehicleCost, setHireVehicleCost] = useState<number | "">(
     initialData?.hireVehicleCost ?? "",
   );
@@ -179,12 +190,22 @@ export function RequestForm({
     initialData?.members.length ? initialData.members : [{ ...EMPTY_MEMBER }],
   );
 
-  const [fuelRate, setFuelRate] = useState(initialData?.fuelRate ?? 233);
+  const [fuelType, setFuelType] = useState<FuelType>(initialData?.fuelType ?? "diesel");
+  const [petrolRate, setPetrolRate] = useState(
+    initialData?.petrolRate ?? initialData?.fuelRate ?? 233,
+  );
+  const [dieselRate, setDieselRate] = useState(
+    initialData?.dieselRate ?? initialData?.fuelRate ?? 233,
+  );
   const [accommodationRate, setAccommodationRate] = useState(
     initialData?.accommodationRate ?? 5000,
   );
   const [breakfastRate, setBreakfastRate] = useState(initialData?.breakfastRate ?? 500);
   const [lunchRate, setLunchRate] = useState(initialData?.lunchRate ?? 1000);
+  const [breakfastServings, setBreakfastServings] = useState<number | "">(
+    initialData?.breakfastServings ?? "",
+  );
+  const [lunchServings, setLunchServings] = useState<number | "">(initialData?.lunchServings ?? "");
   const [overnightDays, setOvernightDays] = useState<number | "">(
     initialData ? initialData.overnightDays : "",
   );
@@ -237,10 +258,14 @@ export function RequestForm({
           ? draft.members
           : [{ ...EMPTY_MEMBER }],
       );
-      setFuelRate(draft.fuelRate ?? initialData?.fuelRate ?? 233);
+      setFuelType(draft.fuelType ?? initialData?.fuelType ?? "diesel");
+      setPetrolRate(draft.petrolRate ?? initialData?.petrolRate ?? initialData?.fuelRate ?? 233);
+      setDieselRate(draft.dieselRate ?? initialData?.dieselRate ?? initialData?.fuelRate ?? 233);
       setAccommodationRate(draft.accommodationRate ?? initialData?.accommodationRate ?? 5000);
       setBreakfastRate(draft.breakfastRate ?? initialData?.breakfastRate ?? 500);
       setLunchRate(draft.lunchRate ?? initialData?.lunchRate ?? 1000);
+      setBreakfastServings(draft.breakfastServings ?? initialData?.breakfastServings ?? "");
+      setLunchServings(draft.lunchServings ?? initialData?.lunchServings ?? "");
       setOvernightDays(draft.overnightDays ?? initialData?.overnightDays ?? "");
       setFuelConsumption(draft.fuelConsumption ?? initialData?.fuelConsumption ?? 10);
       setRestoredDraft(true);
@@ -258,12 +283,23 @@ export function RequestForm({
   }, [mode, profile, requesterName]);
 
   useEffect(() => {
-    if (!initialData && settings && !restoredDraft) {
-      setFuelRate(Number(settings.fuel_rate));
+    if (!settings || restoredDraft) return;
+
+    if (!initialData) {
+      setPetrolRate(Number(settings.petrol_rate ?? settings.fuel_rate));
+      setDieselRate(Number(settings.diesel_rate ?? settings.fuel_rate));
       setAccommodationRate(Number(settings.accommodation_rate));
       setBreakfastRate(Number(settings.breakfast_rate));
       setLunchRate(Number(settings.lunch_rate));
       setFuelConsumption(Number(settings.fuel_consumption_km_per_litre) || 10);
+      return;
+    }
+
+    if (initialData.petrolRate === undefined) {
+      setPetrolRate(Number(settings.petrol_rate ?? settings.fuel_rate));
+    }
+    if (initialData.dieselRate === undefined) {
+      setDieselRate(Number(settings.diesel_rate ?? settings.fuel_rate));
     }
   }, [initialData, restoredDraft, settings]);
 
@@ -284,11 +320,15 @@ export function RequestForm({
       projects,
       totalKm,
       members,
-      fuelRate,
+      fuelType,
+      petrolRate,
+      dieselRate,
       fuelConsumption,
       accommodationRate,
       breakfastRate,
       lunchRate,
+      breakfastServings,
+      lunchServings,
       overnightDays,
     };
 
@@ -296,14 +336,18 @@ export function RequestForm({
   }, [
     accommodationRate,
     breakfastRate,
+    breakfastServings,
+    dieselRate,
     endDate,
     fuelConsumption,
-    fuelRate,
+    fuelType,
     hireVehicleCost,
     lunchRate,
+    lunchServings,
     members,
     overnightDays,
     persistenceKey,
+    petrolRate,
     persistenceReady,
     projects,
     requesterName,
@@ -326,7 +370,7 @@ export function RequestForm({
       const { data, error } = await supabase.rpc("vehicle_availability", {
         _start_date: startDate,
         _end_date: endDate,
-        _exclude_request_id: mode === "edit" ? requestId ?? null : null,
+        _exclude_request_id: mode === "edit" ? (requestId ?? null) : null,
       });
       if (isMissingVehicleSchemaError(error)) {
         return { rows: [], schemaReady: false };
@@ -344,14 +388,14 @@ export function RequestForm({
   const selectedCompanyVehicleIsTaken =
     vehicleChoice === "company" && Boolean(selectedVehicle?.is_taken);
   const allCompanyVehiclesTaken =
-    vehiclesReady && vehicleOptions.length > 0 && vehicleOptions.every((vehicle) => vehicle.is_taken);
+    vehiclesReady &&
+    vehicleOptions.length > 0 &&
+    vehicleOptions.every((vehicle) => vehicle.is_taken);
   const noCompanyVehicles = vehiclesReady && vehicleOptions.length === 0;
   const canUseHireVehicle = !vehicleSchemaReady || allCompanyVehiclesTaken || noCompanyVehicles;
   const hireVehicleCostNumber = Number(hireVehicleCost);
   const hireVehicleCostValue =
-    hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber)
-      ? 0
-      : hireVehicleCostNumber;
+    hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber) ? 0 : hireVehicleCostNumber;
 
   useEffect(() => {
     if (!vehiclesReady) return;
@@ -400,11 +444,12 @@ export function RequestForm({
 
   const totalKmValue = Number(totalKm);
   const totalKmNumber = Number.isFinite(totalKmValue) ? totalKmValue : 0;
+  const selectedFuelRate = fuelType === "petrol" ? petrolRate : dieselRate;
   const fuelLitres = useMemo(
     () => (fuelConsumption > 0 ? totalKmNumber / fuelConsumption : 0),
     [totalKmNumber, fuelConsumption],
   );
-  const fuelCost = useMemo(() => fuelLitres * fuelRate, [fuelLitres, fuelRate]);
+  const fuelCost = useMemo(() => fuelLitres * selectedFuelRate, [fuelLitres, selectedFuelRate]);
   const visitDays = useMemo(
     () => Math.max(1, daysBetween(startDate, endDate)),
     [startDate, endDate],
@@ -412,9 +457,17 @@ export function RequestForm({
   const autoOvernightDays = useMemo(() => Math.max(0, visitDays - 1), [visitDays]);
   const effectiveOvernightDays = overnightDays === "" ? autoOvernightDays : Number(overnightDays);
   const teamSize = members.filter((m) => m.member_name.trim()).length || 0;
+  const breakfastServingsNumber = Number(breakfastServings);
+  const lunchServingsNumber = Number(lunchServings);
+  const breakfastServingsValue =
+    breakfastServings === "" || !Number.isFinite(breakfastServingsNumber)
+      ? 0
+      : breakfastServingsNumber;
+  const lunchServingsValue =
+    lunchServings === "" || !Number.isFinite(lunchServingsNumber) ? 0 : lunchServingsNumber;
   const accomCost = effectiveOvernightDays * teamSize * accommodationRate;
-  const breakfastCost = effectiveOvernightDays * teamSize * breakfastRate;
-  const lunchCost = visitDays * teamSize * lunchRate;
+  const breakfastCost = breakfastServingsValue * breakfastRate;
+  const lunchCost = lunchServingsValue * lunchRate;
   const grandTotal = fuelCost + accomCost + breakfastCost + lunchCost + hireVehicleCostValue;
 
   const validateStep = (s: number): string | null => {
@@ -440,6 +493,16 @@ export function RequestForm({
       const valid = projects.filter((p) => p.project_name.trim());
       if (valid.length === 0) return "Add at least one project";
       if (totalKmNumber <= 0) return "Enter the total kilometres for all site visits";
+      if (
+        projects.some(
+          (p) =>
+            p.estimated_time_hours !== "" &&
+            (!Number.isFinite(Number(p.estimated_time_hours)) ||
+              Number(p.estimated_time_hours) < 0),
+        )
+      ) {
+        return "Estimated time cannot be negative";
+      }
     }
     if (s === 2) {
       if (members.filter((m) => m.member_name.trim()).length === 0) {
@@ -448,13 +511,16 @@ export function RequestForm({
     }
     if (s === 3) {
       if (
-        fuelRate < 0 ||
+        petrolRate < 0 ||
+        dieselRate < 0 ||
         accommodationRate < 0 ||
         breakfastRate < 0 ||
         lunchRate < 0 ||
-        hireVehicleCostValue < 0
+        hireVehicleCostValue < 0 ||
+        breakfastServingsValue < 0 ||
+        lunchServingsValue < 0
       ) {
-        return "Rates cannot be negative";
+        return "Rates and meal counts cannot be negative";
       }
     }
     return null;
@@ -508,14 +574,17 @@ export function RequestForm({
       end_date: endDate,
       total_km: totalKmNumber,
       fuel_litres: fuelLitres,
-      fuel_rate: fuelRate,
+      fuel_rate: selectedFuelRate,
       fuel_cost: fuelCost,
+      fuel_type: fuelType,
       accommodation_days: effectiveOvernightDays,
       accommodation_rate: accommodationRate,
       accommodation_cost: accomCost,
       breakfast_rate: breakfastRate,
+      breakfast_servings: breakfastServingsValue,
       breakfast_cost: breakfastCost,
       lunch_rate: lunchRate,
+      lunch_servings: lunchServingsValue,
       lunch_cost: lunchCost,
       total_cost: grandTotal,
     };
@@ -523,8 +592,7 @@ export function RequestForm({
     if (vehicleSchemaReady) {
       commonRequestPayload.vehicle_id = vehicleChoice === "company" ? vehicleId : null;
       commonRequestPayload.vehicle_choice = vehicleChoice;
-      commonRequestPayload.hire_vehicle_cost =
-        vehicleChoice === "hire" ? hireVehicleCostValue : 0;
+      commonRequestPayload.hire_vehicle_cost = vehicleChoice === "hire" ? hireVehicleCostValue : 0;
     }
 
     const draftStatePayload = {
@@ -585,6 +653,7 @@ export function RequestForm({
           description: p.description.trim() || null,
           county: p.county.trim() || null,
           visit_date: p.visit_date || null,
+          estimated_time_hours: p.estimated_time_hours === "" ? 0 : Number(p.estimated_time_hours),
         })),
       ),
       supabase.from("site_visit_team_members").insert(
@@ -816,6 +885,21 @@ export function RequestForm({
                       />
                     </div>
                     <div className="space-y-1.5 md:col-span-2">
+                      <Label>Estimated time on site (hours)</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        value={p.estimated_time_hours}
+                        onChange={(e) =>
+                          updateProject(i, {
+                            estimated_time_hours:
+                              e.target.value === "" ? "" : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5 md:col-span-2">
                       <Label>Description</Label>
                       <Textarea
                         rows={2}
@@ -904,10 +988,30 @@ export function RequestForm({
           {step === 3 && (
             <div className="space-y-5">
               <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Fuel type</Label>
+                  <Select
+                    value={fuelType}
+                    onValueChange={(value) => setFuelType(value as FuelType)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="diesel">Diesel</SelectItem>
+                      <SelectItem value="petrol">Petrol</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <RateField
-                  label="Fuel rate (KES per litre)"
-                  value={fuelRate}
-                  onChange={setFuelRate}
+                  label="Diesel rate (KES per litre)"
+                  value={dieselRate}
+                  onChange={setDieselRate}
+                />
+                <RateField
+                  label="Petrol rate (KES per litre)"
+                  value={petrolRate}
+                  onChange={setPetrolRate}
                 />
                 <RateField
                   label="Fuel consumption (KM per litre)"
@@ -936,24 +1040,50 @@ export function RequestForm({
                   />
                 </div>
                 <RateField
-                  label="Breakfast rate (per person/day)"
+                  label="Breakfast rate (per serving)"
                   value={breakfastRate}
                   onChange={setBreakfastRate}
                 />
+                <div className="space-y-1.5">
+                  <Label>Breakfast servings</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={breakfastServings}
+                    onChange={(e) =>
+                      setBreakfastServings(e.target.value === "" ? "" : Number(e.target.value))
+                    }
+                  />
+                </div>
                 <RateField
-                  label="Lunch rate (per person/day)"
+                  label="Lunch rate (per serving)"
                   value={lunchRate}
                   onChange={setLunchRate}
                 />
+                <div className="space-y-1.5">
+                  <Label>Lunch servings</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={lunchServings}
+                    onChange={(e) =>
+                      setLunchServings(e.target.value === "" ? "" : Number(e.target.value))
+                    }
+                  />
+                </div>
               </div>
               <Separator />
               <CostSummary
                 {...{
+                  fuelType,
                   fuelLitres,
+                  fuelRate: selectedFuelRate,
                   fuelCost,
                   hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
                   accomCost,
+                  breakfastServings: breakfastServingsValue,
                   breakfastCost,
+                  lunchServings: lunchServingsValue,
                   lunchCost,
                   grandTotal,
                   visitDays,
@@ -986,6 +1116,12 @@ export function RequestForm({
                     <div key={i} className="rounded-md bg-background px-3 py-2 text-sm">
                       <span className="font-medium">{p.project_name}</span>
                       <span className="text-muted-foreground"> · {p.county || "No county"}</span>
+                      {p.estimated_time_hours !== "" && Number(p.estimated_time_hours) > 0 && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {Number(p.estimated_time_hours)} hr
+                        </span>
+                      )}
                     </div>
                   ))}
               </ReviewSection>
@@ -1003,11 +1139,15 @@ export function RequestForm({
               </ReviewSection>
               <CostSummary
                 {...{
+                  fuelType,
                   fuelLitres,
+                  fuelRate: selectedFuelRate,
                   fuelCost,
                   hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
                   accomCost,
+                  breakfastServings: breakfastServingsValue,
                   breakfastCost,
+                  lunchServings: lunchServingsValue,
                   lunchCost,
                   grandTotal,
                   visitDays,
@@ -1118,11 +1258,15 @@ function ReviewSection({ title, children }: { title: string; children: React.Rea
 }
 
 function CostSummary({
+  fuelType,
   fuelLitres,
+  fuelRate,
   fuelCost,
   hireVehicleCost,
   accomCost,
+  breakfastServings,
   breakfastCost,
+  lunchServings,
   lunchCost,
   grandTotal,
   visitDays,
@@ -1130,11 +1274,15 @@ function CostSummary({
   teamSize,
   totalKm,
 }: {
+  fuelType: FuelType;
   fuelLitres: number;
+  fuelRate: number;
   fuelCost: number;
   hireVehicleCost: number;
   accomCost: number;
+  breakfastServings: number;
   breakfastCost: number;
+  lunchServings: number;
   lunchCost: number;
   grandTotal: number;
   visitDays: number;
@@ -1146,7 +1294,7 @@ function CostSummary({
     <div className="space-y-2 rounded-md border bg-background p-4">
       <div className="mb-2 font-semibold">Cost breakdown</div>
       <Row
-        label={`Fuel (${fuelLitres.toFixed(1)} L - ${totalKm} KM)`}
+        label={`Fuel (${fuelType}, ${fuelLitres.toFixed(1)} L x ${formatKES(fuelRate)})`}
         value={formatKES(fuelCost)}
       />
       {hireVehicleCost > 0 && <Row label="Hire vehicle" value={formatKES(hireVehicleCost)} />}
@@ -1155,10 +1303,13 @@ function CostSummary({
         value={formatKES(accomCost)}
       />
       <Row
-        label={`Breakfast (${overnightDays} morning x ${teamSize})`}
+        label={`Breakfast (${breakfastServings} serving${breakfastServings === 1 ? "" : "s"})`}
         value={formatKES(breakfastCost)}
       />
-      <Row label={`Lunch (${visitDays}d x ${teamSize})`} value={formatKES(lunchCost)} />
+      <Row
+        label={`Lunch (${lunchServings} serving${lunchServings === 1 ? "" : "s"})`}
+        value={formatKES(lunchCost)}
+      />
       <Separator className="my-2" />
       <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 text-base font-bold">
         <span>Grand total</span>

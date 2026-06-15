@@ -60,7 +60,8 @@ function SettingsPage() {
   const vehicles = vehicleSettings?.rows ?? [];
   const vehicleSchemaReady = vehicleSettings?.schemaReady ?? true;
 
-  const [fuelRate, setFuelRate] = useState(233);
+  const [petrolRate, setPetrolRate] = useState(233);
+  const [dieselRate, setDieselRate] = useState(233);
   const [fuelConsumption, setFuelConsumption] = useState(10);
   const [accommodation, setAccommodation] = useState(5000);
   const [breakfast, setBreakfast] = useState(500);
@@ -74,7 +75,8 @@ function SettingsPage() {
 
   useEffect(() => {
     if (data) {
-      setFuelRate(Number(data.fuel_rate));
+      setPetrolRate(Number(data.petrol_rate ?? data.fuel_rate));
+      setDieselRate(Number(data.diesel_rate ?? data.fuel_rate));
       setFuelConsumption(Number(data.fuel_consumption_km_per_litre));
       setAccommodation(Number(data.accommodation_rate));
       setBreakfast(Number(data.breakfast_rate));
@@ -83,7 +85,9 @@ function SettingsPage() {
   }, [data]);
 
   const save = async () => {
-    if ([fuelRate, fuelConsumption, accommodation, breakfast, lunch].some((v) => v < 0)) {
+    if (
+      [petrolRate, dieselRate, fuelConsumption, accommodation, breakfast, lunch].some((v) => v < 0)
+    ) {
       toast.error("Rates cannot be negative");
       return;
     }
@@ -92,7 +96,9 @@ function SettingsPage() {
     const { error } = await supabase
       .from("settings")
       .update({
-        fuel_rate: fuelRate,
+        fuel_rate: dieselRate,
+        petrol_rate: petrolRate,
+        diesel_rate: dieselRate,
         fuel_consumption_km_per_litre: fuelConsumption,
         accommodation_rate: accommodation,
         breakfast_rate: breakfast,
@@ -196,7 +202,8 @@ function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Fuel rate (per litre)" value={fuelRate} onChange={setFuelRate} />
+              <Field label="Diesel rate (per litre)" value={dieselRate} onChange={setDieselRate} />
+              <Field label="Petrol rate (per litre)" value={petrolRate} onChange={setPetrolRate} />
               <Field
                 label="Fuel consumption (KM per litre)"
                 value={fuelConsumption}
@@ -208,11 +215,11 @@ function SettingsPage() {
                 onChange={setAccommodation}
               />
               <Field
-                label="Breakfast rate (per person/day)"
+                label="Breakfast rate (per serving)"
                 value={breakfast}
                 onChange={setBreakfast}
               />
-              <Field label="Lunch rate (per person/day)" value={lunch} onChange={setLunch} />
+              <Field label="Lunch rate (per serving)" value={lunch} onChange={setLunch} />
             </div>
             <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
               <Save className="mr-2 h-4 w-4" />

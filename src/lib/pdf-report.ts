@@ -5,6 +5,7 @@ export interface ReportProject {
   county: string | null;
   description?: string | null;
   visit_date?: string | null;
+  estimated_time_hours?: number | string | null;
 }
 
 export interface ReportTeamMember {
@@ -20,11 +21,14 @@ export interface VisitReportRequest {
   end_date: string;
   total_km: number | string;
   fuel_litres: number | string;
+  fuel_type?: string | null;
   fuel_cost: number | string;
   hire_vehicle_cost?: number | string;
   accommodation_days: number | string;
   accommodation_cost: number | string;
+  breakfast_servings?: number | string | null;
   breakfast_cost: number | string;
+  lunch_servings?: number | string | null;
   lunch_cost: number | string;
   total_cost: number | string;
   status: string;
@@ -185,6 +189,9 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
       bold: true,
     });
     if (project.visit_date) lines.push({ text: `Visit date: ${formatDate(project.visit_date)}` });
+    if (Number(project.estimated_time_hours ?? 0) > 0) {
+      lines.push({ text: `Estimated time on site: ${Number(project.estimated_time_hours)} hr` });
+    }
     if (project.description) lines.push({ text: `Description: ${project.description}` });
   });
 
@@ -199,15 +206,27 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
     { text: "", gap: 8 },
     { text: "Cost Summary", size: 13, bold: true, gap: 6 },
     { text: `Total kilometres: ${Number(request.total_km).toLocaleString("en-KE")} KM` },
-    { text: `Fuel: ${Number(request.fuel_litres).toFixed(1)} L - ${money(request.fuel_cost)}` },
+    {
+      text: `Fuel (${request.fuel_type ?? "diesel"}): ${Number(request.fuel_litres).toFixed(
+        1,
+      )} L - ${money(request.fuel_cost)}`,
+    },
     ...(Number(request.hire_vehicle_cost ?? 0) > 0
       ? [{ text: `Hire vehicle: ${money(request.hire_vehicle_cost)}` }]
       : []),
     {
       text: `Accommodation: ${request.accommodation_days} overnight(s) - ${money(request.accommodation_cost)}`,
     },
-    { text: `Breakfast: ${money(request.breakfast_cost)}` },
-    { text: `Lunch: ${money(request.lunch_cost)}` },
+    {
+      text: `Breakfast (${Number(request.breakfast_servings ?? 0)} serving(s)): ${money(
+        request.breakfast_cost,
+      )}`,
+    },
+    {
+      text: `Lunch (${Number(request.lunch_servings ?? 0)} serving(s)): ${money(
+        request.lunch_cost,
+      )}`,
+    },
     { text: `Grand total: ${money(request.total_cost)}`, size: 12, bold: true, gap: 10 },
   );
 

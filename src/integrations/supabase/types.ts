@@ -57,28 +57,34 @@ export type Database = {
         Row: {
           accommodation_rate: number
           breakfast_rate: number
+          diesel_rate: number
           fuel_consumption_km_per_litre: number
           fuel_rate: number
           id: string
           lunch_rate: number
+          petrol_rate: number
           updated_at: string
         }
         Insert: {
           accommodation_rate?: number
           breakfast_rate?: number
+          diesel_rate?: number
           fuel_consumption_km_per_litre?: number
           fuel_rate?: number
           id?: string
           lunch_rate?: number
+          petrol_rate?: number
           updated_at?: string
         }
         Update: {
           accommodation_rate?: number
           breakfast_rate?: number
+          diesel_rate?: number
           fuel_consumption_km_per_litre?: number
           fuel_rate?: number
           id?: string
           lunch_rate?: number
+          petrol_rate?: number
           updated_at?: string
         }
         Relationships: []
@@ -116,6 +122,7 @@ export type Database = {
           created_at: string
           description: string | null
           distance_km: number
+          estimated_time_hours: number
           id: string
           project_name: string
           request_id: string
@@ -126,6 +133,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           distance_km?: number
+          estimated_time_hours?: number
           id?: string
           project_name: string
           request_id: string
@@ -136,6 +144,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           distance_km?: number
+          estimated_time_hours?: number
           id?: string
           project_name?: string
           request_id?: string
@@ -161,15 +170,18 @@ export type Database = {
           approved_by: string | null
           breakfast_cost: number
           breakfast_rate: number
+          breakfast_servings: number
           created_at: string
           end_date: string
           fuel_cost: number
           fuel_litres: number
           fuel_rate: number
+          fuel_type: string
           hire_vehicle_cost: number
           id: string
           lunch_cost: number
           lunch_rate: number
+          lunch_servings: number
           published_at: string | null
           rejected_at: string | null
           request_date: string
@@ -193,15 +205,18 @@ export type Database = {
           approved_by?: string | null
           breakfast_cost?: number
           breakfast_rate?: number
+          breakfast_servings?: number
           created_at?: string
           end_date: string
           fuel_cost?: number
           fuel_litres?: number
           fuel_rate?: number
+          fuel_type?: string
           hire_vehicle_cost?: number
           id?: string
           lunch_cost?: number
           lunch_rate?: number
+          lunch_servings?: number
           published_at?: string | null
           rejected_at?: string | null
           request_date?: string
@@ -225,15 +240,18 @@ export type Database = {
           approved_by?: string | null
           breakfast_cost?: number
           breakfast_rate?: number
+          breakfast_servings?: number
           created_at?: string
           end_date?: string
           fuel_cost?: number
           fuel_litres?: number
           fuel_rate?: number
+          fuel_type?: string
           hire_vehicle_cost?: number
           id?: string
           lunch_cost?: number
           lunch_rate?: number
+          lunch_servings?: number
           published_at?: string | null
           rejected_at?: string | null
           request_date?: string

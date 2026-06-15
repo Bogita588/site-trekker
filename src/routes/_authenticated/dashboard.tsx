@@ -36,16 +36,18 @@ function StatCard({
   value: string | number;
   accent?: string;
 }) {
+  const displayValue = typeof value === "string" ? value.replace(/\s+/g, " ") : value;
+
   return (
     <Card className="min-h-[104px] overflow-hidden">
       <CardContent className="p-4">
         <div className="flex h-full items-start justify-between gap-3">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               {label}
             </div>
-            <div className="mt-2 truncate text-xl font-bold text-foreground sm:text-2xl">
-              {value}
+            <div className="mt-2 break-words text-2xl font-bold leading-tight text-foreground">
+              {displayValue}
             </div>
           </div>
           <div

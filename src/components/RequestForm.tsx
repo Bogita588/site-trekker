@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, TablesInsert, TablesUpdate } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { isMissingVehicleSchemaError } from "@/lib/supabase-errors";
 import {
   Plus,
   Trash2,
@@ -90,6 +91,17 @@ const HIRE_VEHICLE_SELECT_VALUE = "__hire_vehicle__";
 type VehicleChoice = "company" | "hire";
 type VehicleAvailabilityRow =
   Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
+type SiteVisitRequestInsert = TablesInsert<"site_visit_requests">;
+type SiteVisitRequestUpdate = TablesUpdate<"site_visit_requests">;
+type SiteVisitRequestCommonPayload = SiteVisitRequestUpdate &
+  Pick<
+    SiteVisitRequestInsert,
+    "requester_name" | "vehicle_name" | "travel_date" | "start_date" | "end_date"
+  >;
+type VehicleAvailabilityResult = {
+  rows: VehicleAvailabilityRow[];
+  schemaReady: boolean;
+};
 
 const EMPTY_PROJECT: ProjectInput = {
   project_name: "",
@@ -310,19 +322,23 @@ export function RequestForm({
 
   const { data: vehicleAvailability, isLoading: vehiclesLoading } = useQuery({
     queryKey: ["vehicle-availability", startDate, endDate, mode === "edit" ? requestId : null],
-    queryFn: async (): Promise<VehicleAvailabilityRow[]> => {
+    queryFn: async (): Promise<VehicleAvailabilityResult> => {
       const { data, error } = await supabase.rpc("vehicle_availability", {
         _start_date: startDate,
         _end_date: endDate,
         _exclude_request_id: mode === "edit" ? requestId ?? null : null,
       });
+      if (isMissingVehicleSchemaError(error)) {
+        return { rows: [], schemaReady: false };
+      }
       if (error) throw error;
-      return data ?? [];
+      return { rows: data ?? [], schemaReady: true };
     },
     enabled: dateRangeIsValid,
   });
 
-  const vehicleOptions = vehicleAvailability ?? [];
+  const vehicleOptions = vehicleAvailability?.rows ?? [];
+  const vehicleSchemaReady = vehicleAvailability?.schemaReady ?? true;
   const vehiclesReady = dateRangeIsValid && !vehiclesLoading;
   const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.vehicle_id === vehicleId);
   const selectedCompanyVehicleIsTaken =
@@ -330,7 +346,7 @@ export function RequestForm({
   const allCompanyVehiclesTaken =
     vehiclesReady && vehicleOptions.length > 0 && vehicleOptions.every((vehicle) => vehicle.is_taken);
   const noCompanyVehicles = vehiclesReady && vehicleOptions.length === 0;
-  const canUseHireVehicle = allCompanyVehiclesTaken || noCompanyVehicles;
+  const canUseHireVehicle = !vehicleSchemaReady || allCompanyVehiclesTaken || noCompanyVehicles;
   const hireVehicleCostNumber = Number(hireVehicleCost);
   const hireVehicleCostValue =
     hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber)
@@ -339,6 +355,13 @@ export function RequestForm({
 
   useEffect(() => {
     if (!vehiclesReady) return;
+
+    if (!vehicleSchemaReady && vehicleChoice !== "hire") {
+      setVehicleChoice("hire");
+      setVehicleId(null);
+      setVehicleName("Hire vehicle");
+      return;
+    }
 
     if (vehicleChoice === "hire") {
       if (!canUseHireVehicle) {
@@ -367,6 +390,7 @@ export function RequestForm({
   }, [
     canUseHireVehicle,
     selectedVehicle,
+    vehicleSchemaReady,
     vehicleChoice,
     vehicleId,
     vehicleName,
@@ -476,12 +500,9 @@ export function RequestForm({
     const validProjects = projects.filter((p) => p.project_name.trim());
     const validMembers = members.filter((m) => m.member_name.trim());
     const savedVehicleName = vehicleChoice === "hire" ? "Hire vehicle" : vehicleName.trim();
-    const commonRequestPayload = {
+    const commonRequestPayload: SiteVisitRequestCommonPayload = {
       requester_name: requesterName.trim(),
-      vehicle_id: vehicleChoice === "company" ? vehicleId : null,
-      vehicle_choice: vehicleChoice,
       vehicle_name: savedVehicleName,
-      hire_vehicle_cost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
       travel_date: startDate,
       start_date: startDate,
       end_date: endDate,
@@ -498,6 +519,14 @@ export function RequestForm({
       lunch_cost: lunchCost,
       total_cost: grandTotal,
     };
+
+    if (vehicleSchemaReady) {
+      commonRequestPayload.vehicle_id = vehicleChoice === "company" ? vehicleId : null;
+      commonRequestPayload.vehicle_choice = vehicleChoice;
+      commonRequestPayload.hire_vehicle_cost =
+        vehicleChoice === "hire" ? hireVehicleCostValue : 0;
+    }
+
     const draftStatePayload = {
       status: "draft",
       approval_comment: null,
@@ -506,12 +535,12 @@ export function RequestForm({
       rejected_at: null,
       published_at: null,
     };
-    const insertPayload = {
+    const insertPayload: SiteVisitRequestInsert = {
       ...commonRequestPayload,
       ...draftStatePayload,
       requester_id: user!.id,
     };
-    const updatePayload = preserveStatusOnEdit
+    const updatePayload: SiteVisitRequestUpdate = preserveStatusOnEdit
       ? commonRequestPayload
       : {
           ...commonRequestPayload,
@@ -710,9 +739,11 @@ export function RequestForm({
                   </Select>
                   {dateRangeIsValid && vehiclesReady && (
                     <p className="text-xs text-muted-foreground">
-                      {canUseHireVehicle
-                        ? "All company vehicles are taken for this period."
-                        : "Taken vehicles are unavailable for this period."}
+                      {!vehicleSchemaReady
+                        ? "Company vehicle list is not ready. Use hire vehicle for this request."
+                        : canUseHireVehicle
+                          ? "All company vehicles are taken for this period."
+                          : "Taken vehicles are unavailable for this period."}
                     </p>
                   )}
                   {selectedCompanyVehicleIsTaken && (

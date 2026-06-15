@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { BadgeCheck, Banknote, Car, KeyRound, Plus, Power, Save, ShieldCheck } from "lucide-react";
+import { isMissingVehicleSchemaError } from "@/lib/supabase-errors";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings" }] }),
@@ -40,7 +41,7 @@ function SettingsPage() {
     },
     enabled: isAdmin,
   });
-  const { data: vehicles } = useQuery({
+  const { data: vehicleSettings } = useQuery({
     queryKey: ["vehicles"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -48,11 +49,16 @@ function SettingsPage() {
         .select("id,name,is_active,display_order")
         .order("display_order", { ascending: true })
         .order("name", { ascending: true });
+      if (isMissingVehicleSchemaError(error)) {
+        return { rows: [], schemaReady: false };
+      }
       if (error) throw error;
-      return data ?? [];
+      return { rows: data ?? [], schemaReady: true };
     },
     enabled: isAdmin,
   });
+  const vehicles = vehicleSettings?.rows ?? [];
+  const vehicleSchemaReady = vehicleSettings?.schemaReady ?? true;
 
   const [fuelRate, setFuelRate] = useState(233);
   const [fuelConsumption, setFuelConsumption] = useState(10);
@@ -120,6 +126,10 @@ function SettingsPage() {
   };
 
   const addVehicle = async () => {
+    if (!vehicleSchemaReady) {
+      toast.error("Vehicle table is not ready. Apply the latest database migration.");
+      return;
+    }
     const name = newVehicleName.trim();
     if (!name) {
       toast.error("Vehicle name is required");
@@ -128,7 +138,7 @@ function SettingsPage() {
     setSavingVehicle(true);
     const { error } = await supabase.from("vehicles").insert({
       name,
-      display_order: (vehicles?.length ?? 0) + 1,
+      display_order: vehicles.length + 1,
     });
     setSavingVehicle(false);
     if (error) toast.error(error.message);
@@ -141,6 +151,10 @@ function SettingsPage() {
   };
 
   const toggleVehicle = async (vehicle: { id: string; is_active: boolean }) => {
+    if (!vehicleSchemaReady) {
+      toast.error("Vehicle table is not ready. Apply the latest database migration.");
+      return;
+    }
     setUpdatingVehicleId(vehicle.id);
     const { error } = await supabase
       .from("vehicles")
@@ -272,12 +286,13 @@ function SettingsPage() {
                   value={newVehicleName}
                   onChange={(e) => setNewVehicleName(e.target.value)}
                   placeholder="e.g. KCA 123A - Toyota Hilux"
+                  disabled={!vehicleSchemaReady}
                 />
               </div>
               <Button
                 type="button"
                 onClick={addVehicle}
-                disabled={savingVehicle}
+                disabled={savingVehicle || !vehicleSchemaReady}
                 className="self-end"
               >
                 <Plus className="mr-2 h-4 w-4" />
@@ -286,10 +301,14 @@ function SettingsPage() {
             </div>
 
             <div className="divide-y rounded-md border">
-              {(vehicles ?? []).length === 0 ? (
+              {!vehicleSchemaReady ? (
+                <div className="p-4 text-sm text-muted-foreground">
+                  Vehicle table is not ready. Apply the latest database migration.
+                </div>
+              ) : vehicles.length === 0 ? (
                 <div className="p-4 text-sm text-muted-foreground">No vehicles added yet.</div>
               ) : (
-                (vehicles ?? []).map((vehicle) => (
+                vehicles.map((vehicle) => (
                   <div
                     key={vehicle.id}
                     className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"

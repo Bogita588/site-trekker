@@ -9,6 +9,7 @@ export interface ShareRequest {
   total_km: number;
   fuel_litres: number;
   fuel_cost: number;
+  hire_vehicle_cost?: number;
   accommodation_cost: number;
   breakfast_cost: number;
   lunch_cost: number;
@@ -34,6 +35,9 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   lines.push("");
   lines.push(`Total KM: ${r.total_km}`);
   lines.push(`Fuel: ${r.fuel_litres.toFixed(1)} L — ${formatKES(r.fuel_cost)}`);
+  if (Number(r.hire_vehicle_cost ?? 0) > 0) {
+    lines.push(`Hire vehicle: ${formatKES(Number(r.hire_vehicle_cost))}`);
+  }
   lines.push(`Accommodation: ${formatKES(r.accommodation_cost)}`);
   lines.push(`Breakfast: ${formatKES(r.breakfast_cost)}`);
   lines.push(`Lunch: ${formatKES(r.lunch_cost)}`);

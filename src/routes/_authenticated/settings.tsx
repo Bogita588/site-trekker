@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { BadgeCheck, Banknote, KeyRound, Save, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Banknote, Car, KeyRound, Plus, Power, Save, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings" }] }),
@@ -40,6 +40,19 @@ function SettingsPage() {
     },
     enabled: isAdmin,
   });
+  const { data: vehicles } = useQuery({
+    queryKey: ["vehicles"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("vehicles")
+        .select("id,name,is_active,display_order")
+        .order("display_order", { ascending: true })
+        .order("name", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: isAdmin,
+  });
 
   const [fuelRate, setFuelRate] = useState(233);
   const [fuelConsumption, setFuelConsumption] = useState(10);
@@ -47,8 +60,11 @@ function SettingsPage() {
   const [breakfast, setBreakfast] = useState(500);
   const [lunch, setLunch] = useState(1000);
   const [adminRegistrationCode, setAdminRegistrationCode] = useState("");
+  const [newVehicleName, setNewVehicleName] = useState("");
   const [saving, setSaving] = useState(false);
   const [savingAdminCode, setSavingAdminCode] = useState(false);
+  const [savingVehicle, setSavingVehicle] = useState(false);
+  const [updatingVehicleId, setUpdatingVehicleId] = useState<string | null>(null);
 
   useEffect(() => {
     if (data) {
@@ -100,6 +116,42 @@ function SettingsPage() {
       setAdminRegistrationCode("");
       toast.success("Admin registration code updated");
       qc.invalidateQueries({ queryKey: ["admin-registration-code-configured"] });
+    }
+  };
+
+  const addVehicle = async () => {
+    const name = newVehicleName.trim();
+    if (!name) {
+      toast.error("Vehicle name is required");
+      return;
+    }
+    setSavingVehicle(true);
+    const { error } = await supabase.from("vehicles").insert({
+      name,
+      display_order: (vehicles?.length ?? 0) + 1,
+    });
+    setSavingVehicle(false);
+    if (error) toast.error(error.message);
+    else {
+      setNewVehicleName("");
+      toast.success("Vehicle added");
+      qc.invalidateQueries({ queryKey: ["vehicles"] });
+      qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
+    }
+  };
+
+  const toggleVehicle = async (vehicle: { id: string; is_active: boolean }) => {
+    setUpdatingVehicleId(vehicle.id);
+    const { error } = await supabase
+      .from("vehicles")
+      .update({ is_active: !vehicle.is_active, updated_at: new Date().toISOString() })
+      .eq("id", vehicle.id);
+    setUpdatingVehicleId(null);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(vehicle.is_active ? "Vehicle deactivated" : "Vehicle activated");
+      qc.invalidateQueries({ queryKey: ["vehicles"] });
+      qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
     }
   };
 
@@ -197,6 +249,71 @@ function SettingsPage() {
               <KeyRound className="mr-2 h-4 w-4" />
               {savingAdminCode ? "Saving…" : "Save admin code"}
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden lg:col-span-2">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                <Car className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle>Vehicles</CardTitle>
+                <CardDescription>Company vehicles shown on site visit requests.</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <div className="space-y-1.5">
+                <Label>Vehicle name</Label>
+                <Input
+                  value={newVehicleName}
+                  onChange={(e) => setNewVehicleName(e.target.value)}
+                  placeholder="e.g. KCA 123A - Toyota Hilux"
+                />
+              </div>
+              <Button
+                type="button"
+                onClick={addVehicle}
+                disabled={savingVehicle}
+                className="self-end"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {savingVehicle ? "Adding..." : "Add vehicle"}
+              </Button>
+            </div>
+
+            <div className="divide-y rounded-md border">
+              {(vehicles ?? []).length === 0 ? (
+                <div className="p-4 text-sm text-muted-foreground">No vehicles added yet.</div>
+              ) : (
+                (vehicles ?? []).map((vehicle) => (
+                  <div
+                    key={vehicle.id}
+                    className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold">{vehicle.name}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {vehicle.is_active ? "Available for request selection" : "Hidden"}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant={vehicle.is_active ? "outline" : "secondary"}
+                      size="sm"
+                      onClick={() => toggleVehicle(vehicle)}
+                      disabled={updatingVehicleId === vehicle.id}
+                    >
+                      <Power className="mr-2 h-4 w-4" />
+                      {vehicle.is_active ? "Deactivate" : "Activate"}
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>

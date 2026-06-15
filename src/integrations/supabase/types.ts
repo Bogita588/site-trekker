@@ -83,6 +83,33 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicles: {
+        Row: {
+          created_at: string
+          display_order: number
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       site_visit_projects: {
         Row: {
           county: string | null
@@ -139,6 +166,7 @@ export type Database = {
           fuel_cost: number
           fuel_litres: number
           fuel_rate: number
+          hire_vehicle_cost: number
           id: string
           lunch_cost: number
           lunch_rate: number
@@ -152,6 +180,8 @@ export type Database = {
           total_cost: number
           total_km: number
           travel_date: string
+          vehicle_choice: string
+          vehicle_id: string | null
           vehicle_name: string
         }
         Insert: {
@@ -168,6 +198,7 @@ export type Database = {
           fuel_cost?: number
           fuel_litres?: number
           fuel_rate?: number
+          hire_vehicle_cost?: number
           id?: string
           lunch_cost?: number
           lunch_rate?: number
@@ -181,6 +212,8 @@ export type Database = {
           total_cost?: number
           total_km?: number
           travel_date: string
+          vehicle_choice?: string
+          vehicle_id?: string | null
           vehicle_name: string
         }
         Update: {
@@ -197,6 +230,7 @@ export type Database = {
           fuel_cost?: number
           fuel_litres?: number
           fuel_rate?: number
+          hire_vehicle_cost?: number
           id?: string
           lunch_cost?: number
           lunch_rate?: number
@@ -210,9 +244,19 @@ export type Database = {
           total_cost?: number
           total_km?: number
           travel_date?: string
+          vehicle_choice?: string
+          vehicle_id?: string | null
           vehicle_name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "site_visit_requests_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_visit_team_members: {
         Row: {
@@ -285,6 +329,18 @@ export type Database = {
       set_admin_registration_code: {
         Args: { _code: string }
         Returns: undefined
+      }
+      vehicle_availability: {
+        Args: {
+          _end_date: string
+          _exclude_request_id?: string | null
+          _start_date: string
+        }
+        Returns: {
+          is_taken: boolean
+          vehicle_id: string
+          vehicle_name: string
+        }[]
       }
     }
     Enums: {

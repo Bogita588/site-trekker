@@ -111,7 +111,10 @@ function RequestDetails() {
 
   const formInitialData: RequestFormInitialData = {
     requesterName: r.requester_name,
+    vehicleId: r.vehicle_id,
     vehicleName: r.vehicle_name,
+    vehicleChoice: r.vehicle_choice === "hire" ? "hire" : "company",
+    hireVehicleCost: Number(r.hire_vehicle_cost),
     startDate: r.start_date,
     endDate: r.end_date,
     projects: data.projects.map((p) => ({
@@ -142,6 +145,7 @@ function RequestDetails() {
     total_km: r.total_km,
     fuel_litres: r.fuel_litres,
     fuel_cost: r.fuel_cost,
+    hire_vehicle_cost: r.hire_vehicle_cost,
     accommodation_days: r.accommodation_days,
     accommodation_cost: r.accommodation_cost,
     breakfast_cost: r.breakfast_cost,
@@ -171,6 +175,7 @@ function RequestDetails() {
       total_km: Number(r.total_km),
       fuel_litres: Number(r.fuel_litres),
       fuel_cost: Number(r.fuel_cost),
+      hire_vehicle_cost: Number(r.hire_vehicle_cost),
       accommodation_cost: Number(r.accommodation_cost),
       breakfast_cost: Number(r.breakfast_cost),
       lunch_cost: Number(r.lunch_cost),
@@ -368,6 +373,9 @@ function RequestDetails() {
               label={`Fuel (${Number(r.fuel_litres).toFixed(1)} L · ${r.total_km} KM)`}
               value={formatKES(r.fuel_cost)}
             />
+            {Number(r.hire_vehicle_cost) > 0 && (
+              <Row label="Hire vehicle" value={formatKES(r.hire_vehicle_cost)} />
+            )}
             <Row label="Accommodation" value={formatKES(r.accommodation_cost)} />
             <Row label="Breakfast" value={formatKES(r.breakfast_cost)} />
             <Row label="Lunch" value={formatKES(r.lunch_cost)} />

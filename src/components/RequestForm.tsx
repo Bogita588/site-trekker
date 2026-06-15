@@ -2,11 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
@@ -49,7 +58,10 @@ export interface MemberInput {
 
 export interface RequestFormInitialData {
   requesterName: string;
+  vehicleId?: string | null;
   vehicleName: string;
+  vehicleChoice?: VehicleChoice;
+  hireVehicleCost?: number;
   startDate: string;
   endDate: string;
   projects: ProjectInput[];
@@ -73,6 +85,11 @@ interface RequestFormProps {
 
 const STEPS = ["Basics", "Projects", "Team", "Costs", "Review"];
 const STEP_ICONS = [ClipboardList, MapPinned, UsersRound, WalletCards, Eye];
+const HIRE_VEHICLE_SELECT_VALUE = "__hire_vehicle__";
+
+type VehicleChoice = "company" | "hire";
+type VehicleAvailabilityRow =
+  Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
 
 const EMPTY_PROJECT: ProjectInput = {
   project_name: "",
@@ -86,7 +103,10 @@ const EMPTY_MEMBER: MemberInput = { member_name: "", department: "" };
 interface PersistedRequestFormData {
   step: number;
   requesterName: string;
+  vehicleId: string | null;
   vehicleName: string;
+  vehicleChoice: VehicleChoice;
+  hireVehicleCost: number | "";
   startDate: string;
   endDate: string;
   projects: ProjectInput[];
@@ -100,7 +120,7 @@ interface PersistedRequestFormData {
   overnightDays: number | "";
 }
 
-const REQUEST_FORM_DRAFT_VERSION = 1;
+const REQUEST_FORM_DRAFT_VERSION = 2;
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -115,6 +135,9 @@ export function RequestForm({
 }: RequestFormProps) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const inferredInitialVehicleChoice: VehicleChoice =
+    initialData?.vehicleChoice ??
+    (initialData?.vehicleName.toLowerCase() === "hire vehicle" ? "hire" : "company");
 
   const { data: settings } = useQuery({
     queryKey: ["settings"],
@@ -127,7 +150,13 @@ export function RequestForm({
 
   const [step, setStep] = useState(0);
   const [requesterName, setRequesterName] = useState(initialData?.requesterName ?? "");
+  const [vehicleId, setVehicleId] = useState<string | null>(initialData?.vehicleId ?? null);
   const [vehicleName, setVehicleName] = useState(initialData?.vehicleName ?? "");
+  const [vehicleChoice, setVehicleChoice] =
+    useState<VehicleChoice>(inferredInitialVehicleChoice);
+  const [hireVehicleCost, setHireVehicleCost] = useState<number | "">(
+    initialData?.hireVehicleCost ?? "",
+  );
   const [startDate, setStartDate] = useState(initialData?.startDate ?? "");
   const [endDate, setEndDate] = useState(initialData?.endDate ?? "");
   const [projects, setProjects] = useState<ProjectInput[]>(
@@ -177,7 +206,12 @@ export function RequestForm({
       const draft = JSON.parse(stored) as Partial<PersistedRequestFormData>;
       setStep(Math.min(Math.max(Number(draft.step) || 0, 0), STEPS.length - 1));
       setRequesterName(draft.requesterName ?? initialData?.requesterName ?? "");
+      setVehicleId(draft.vehicleId ?? initialData?.vehicleId ?? null);
       setVehicleName(draft.vehicleName ?? initialData?.vehicleName ?? "");
+      setVehicleChoice(
+        draft.vehicleChoice ?? initialData?.vehicleChoice ?? inferredInitialVehicleChoice,
+      );
+      setHireVehicleCost(draft.hireVehicleCost ?? initialData?.hireVehicleCost ?? "");
       setStartDate(draft.startDate ?? initialData?.startDate ?? "");
       setEndDate(draft.endDate ?? initialData?.endDate ?? "");
       setProjects(
@@ -203,7 +237,7 @@ export function RequestForm({
     } finally {
       setPersistenceReady(true);
     }
-  }, [initialData, persistenceKey]);
+  }, [inferredInitialVehicleChoice, initialData, persistenceKey]);
 
   useEffect(() => {
     if (mode === "create" && profile?.full_name && !requesterName) {
@@ -229,7 +263,10 @@ export function RequestForm({
     const draft: PersistedRequestFormData = {
       step,
       requesterName,
+      vehicleId,
       vehicleName,
+      vehicleChoice,
+      hireVehicleCost,
       startDate,
       endDate,
       projects,
@@ -250,6 +287,7 @@ export function RequestForm({
     endDate,
     fuelConsumption,
     fuelRate,
+    hireVehicleCost,
     lunchRate,
     members,
     overnightDays,
@@ -260,7 +298,80 @@ export function RequestForm({
     startDate,
     step,
     totalKm,
+    vehicleChoice,
+    vehicleId,
     vehicleName,
+  ]);
+
+  const dateRangeIsValid = useMemo(() => {
+    if (!startDate || !endDate) return false;
+    return new Date(startDate) <= new Date(endDate);
+  }, [endDate, startDate]);
+
+  const { data: vehicleAvailability, isLoading: vehiclesLoading } = useQuery({
+    queryKey: ["vehicle-availability", startDate, endDate, mode === "edit" ? requestId : null],
+    queryFn: async (): Promise<VehicleAvailabilityRow[]> => {
+      const { data, error } = await supabase.rpc("vehicle_availability", {
+        _start_date: startDate,
+        _end_date: endDate,
+        _exclude_request_id: mode === "edit" ? requestId ?? null : null,
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: dateRangeIsValid,
+  });
+
+  const vehicleOptions = vehicleAvailability ?? [];
+  const vehiclesReady = dateRangeIsValid && !vehiclesLoading;
+  const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.vehicle_id === vehicleId);
+  const selectedCompanyVehicleIsTaken =
+    vehicleChoice === "company" && Boolean(selectedVehicle?.is_taken);
+  const allCompanyVehiclesTaken =
+    vehiclesReady && vehicleOptions.length > 0 && vehicleOptions.every((vehicle) => vehicle.is_taken);
+  const noCompanyVehicles = vehiclesReady && vehicleOptions.length === 0;
+  const canUseHireVehicle = allCompanyVehiclesTaken || noCompanyVehicles;
+  const hireVehicleCostNumber = Number(hireVehicleCost);
+  const hireVehicleCostValue =
+    hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber)
+      ? 0
+      : hireVehicleCostNumber;
+
+  useEffect(() => {
+    if (!vehiclesReady) return;
+
+    if (vehicleChoice === "hire") {
+      if (!canUseHireVehicle) {
+        setVehicleChoice("company");
+        setVehicleId(null);
+        setVehicleName("");
+        setHireVehicleCost("");
+      }
+      return;
+    }
+
+    if (!vehicleId && vehicleName.trim()) {
+      const matchedVehicle = vehicleOptions.find(
+        (vehicle) => vehicle.vehicle_name.toLowerCase() === vehicleName.trim().toLowerCase(),
+      );
+      if (matchedVehicle) {
+        setVehicleId(matchedVehicle.vehicle_id);
+        setVehicleName(matchedVehicle.vehicle_name);
+      }
+      return;
+    }
+
+    if (selectedVehicle && vehicleName !== selectedVehicle.vehicle_name) {
+      setVehicleName(selectedVehicle.vehicle_name);
+    }
+  }, [
+    canUseHireVehicle,
+    selectedVehicle,
+    vehicleChoice,
+    vehicleId,
+    vehicleName,
+    vehicleOptions,
+    vehiclesReady,
   ]);
 
   const totalKmValue = Number(totalKm);
@@ -280,14 +391,26 @@ export function RequestForm({
   const accomCost = effectiveOvernightDays * teamSize * accommodationRate;
   const breakfastCost = effectiveOvernightDays * teamSize * breakfastRate;
   const lunchCost = visitDays * teamSize * lunchRate;
-  const grandTotal = fuelCost + accomCost + breakfastCost + lunchCost;
+  const grandTotal = fuelCost + accomCost + breakfastCost + lunchCost + hireVehicleCostValue;
 
   const validateStep = (s: number): string | null => {
     if (s === 0) {
       if (!requesterName.trim()) return "Requester name is required";
-      if (!vehicleName.trim()) return "Vehicle name is required";
       if (!startDate || !endDate) return "Start and end dates are required";
       if (new Date(startDate) > new Date(endDate)) return "Start date cannot be after end date";
+      if (!vehiclesReady) return "Vehicle availability is still loading";
+      if (vehicleChoice === "hire") {
+        if (!canUseHireVehicle) {
+          return "Hire vehicle can only be used when all company vehicles are taken";
+        }
+        if (hireVehicleCostValue <= 0) return "Hire vehicle price is required";
+      } else {
+        if (allCompanyVehiclesTaken || noCompanyVehicles) return "Choose hire vehicle";
+        if (!vehicleId) return "Select an available vehicle";
+        if (selectedCompanyVehicleIsTaken) {
+          return "Selected vehicle is already taken for this period";
+        }
+      }
     }
     if (s === 1) {
       const valid = projects.filter((p) => p.project_name.trim());
@@ -300,7 +423,13 @@ export function RequestForm({
       }
     }
     if (s === 3) {
-      if (fuelRate < 0 || accommodationRate < 0 || breakfastRate < 0 || lunchRate < 0) {
+      if (
+        fuelRate < 0 ||
+        accommodationRate < 0 ||
+        breakfastRate < 0 ||
+        lunchRate < 0 ||
+        hireVehicleCostValue < 0
+      ) {
         return "Rates cannot be negative";
       }
     }
@@ -318,13 +447,41 @@ export function RequestForm({
 
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
+  const handleVehicleSelect = (value: string) => {
+    if (value === HIRE_VEHICLE_SELECT_VALUE) {
+      setVehicleChoice("hire");
+      setVehicleId(null);
+      setVehicleName("Hire vehicle");
+      return;
+    }
+
+    const vehicle = vehicleOptions.find((option) => option.vehicle_id === value);
+    if (!vehicle || vehicle.is_taken) return;
+    setVehicleChoice("company");
+    setVehicleId(vehicle.vehicle_id);
+    setVehicleName(vehicle.vehicle_name);
+    setHireVehicleCost("");
+  };
+
+  const vehicleSelectValue =
+    vehicleChoice === "hire" ? HIRE_VEHICLE_SELECT_VALUE : (vehicleId ?? "");
+  const vehicleSelectPlaceholder = !dateRangeIsValid
+    ? "Select dates first"
+    : vehiclesLoading
+      ? "Checking availability..."
+      : "Select vehicle";
+
   const save = async () => {
     setSubmitting(true);
     const validProjects = projects.filter((p) => p.project_name.trim());
     const validMembers = members.filter((m) => m.member_name.trim());
+    const savedVehicleName = vehicleChoice === "hire" ? "Hire vehicle" : vehicleName.trim();
     const commonRequestPayload = {
       requester_name: requesterName.trim(),
-      vehicle_name: vehicleName.trim(),
+      vehicle_id: vehicleChoice === "company" ? vehicleId : null,
+      vehicle_choice: vehicleChoice,
+      vehicle_name: savedVehicleName,
+      hire_vehicle_cost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
       travel_date: startDate,
       start_date: startDate,
       end_date: endDate,
@@ -501,14 +658,6 @@ export function RequestForm({
                   <Input value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Vehicle</Label>
-                  <Input
-                    value={vehicleName}
-                    onChange={(e) => setVehicleName(e.target.value)}
-                    placeholder="e.g. KCA 123A - Toyota Hilux"
-                  />
-                </div>
-                <div className="space-y-2">
                   <Label>Start date</Label>
                   <Input
                     type="date"
@@ -520,6 +669,71 @@ export function RequestForm({
                   <Label>End date</Label>
                   <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label>Vehicle</Label>
+                  <Select
+                    value={vehicleSelectValue}
+                    onValueChange={handleVehicleSelect}
+                    disabled={!dateRangeIsValid || vehiclesLoading}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={vehicleSelectPlaceholder} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {vehicleOptions.map((vehicle) => (
+                        <SelectItem
+                          key={vehicle.vehicle_id}
+                          value={vehicle.vehicle_id}
+                          disabled={vehicle.is_taken}
+                        >
+                          <span className="flex w-full items-center justify-between gap-3">
+                            <span className="truncate">{vehicle.vehicle_name}</span>
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+                                vehicle.is_taken
+                                  ? "bg-destructive/10 text-destructive"
+                                  : "bg-accent/15 text-accent"
+                              }`}
+                            >
+                              {vehicle.is_taken ? "Taken" : "Available"}
+                            </span>
+                          </span>
+                        </SelectItem>
+                      ))}
+                      {canUseHireVehicle && (
+                        <>
+                          {vehicleOptions.length > 0 && <SelectSeparator />}
+                          <SelectItem value={HIRE_VEHICLE_SELECT_VALUE}>Hire vehicle</SelectItem>
+                        </>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {dateRangeIsValid && vehiclesReady && (
+                    <p className="text-xs text-muted-foreground">
+                      {canUseHireVehicle
+                        ? "All company vehicles are taken for this period."
+                        : "Taken vehicles are unavailable for this period."}
+                    </p>
+                  )}
+                  {selectedCompanyVehicleIsTaken && (
+                    <p className="text-xs font-medium text-destructive">
+                      Selected vehicle is already taken for this period.
+                    </p>
+                  )}
+                </div>
+                {vehicleChoice === "hire" && (
+                  <div className="space-y-2 sm:col-span-2">
+                    <Label>Hire vehicle price (KES)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={hireVehicleCost}
+                      onChange={(e) =>
+                        setHireVehicleCost(e.target.value === "" ? "" : Number(e.target.value))
+                      }
+                    />
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -706,6 +920,7 @@ export function RequestForm({
                 {...{
                   fuelLitres,
                   fuelCost,
+                  hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
                   accomCost,
                   breakfastCost,
                   lunchCost,
@@ -724,6 +939,9 @@ export function RequestForm({
               <ReviewSection title="Basics">
                 <Row label="Requester" value={requesterName} />
                 <Row label="Vehicle" value={vehicleName} />
+                {vehicleChoice === "hire" && (
+                  <Row label="Hire vehicle price" value={formatKES(hireVehicleCostValue)} />
+                )}
                 <Row
                   label="Dates"
                   value={`${startDate} to ${endDate} (${visitDays} day${visitDays === 1 ? "" : "s"})`}
@@ -756,6 +974,7 @@ export function RequestForm({
                 {...{
                   fuelLitres,
                   fuelCost,
+                  hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
                   accomCost,
                   breakfastCost,
                   lunchCost,
@@ -870,6 +1089,7 @@ function ReviewSection({ title, children }: { title: string; children: React.Rea
 function CostSummary({
   fuelLitres,
   fuelCost,
+  hireVehicleCost,
   accomCost,
   breakfastCost,
   lunchCost,
@@ -881,6 +1101,7 @@ function CostSummary({
 }: {
   fuelLitres: number;
   fuelCost: number;
+  hireVehicleCost: number;
   accomCost: number;
   breakfastCost: number;
   lunchCost: number;
@@ -897,6 +1118,7 @@ function CostSummary({
         label={`Fuel (${fuelLitres.toFixed(1)} L - ${totalKm} KM)`}
         value={formatKES(fuelCost)}
       />
+      {hireVehicleCost > 0 && <Row label="Hire vehicle" value={formatKES(hireVehicleCost)} />}
       <Row
         label={`Accommodation (${overnightDays} overnight x ${teamSize})`}
         value={formatKES(accomCost)}

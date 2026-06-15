@@ -21,6 +21,7 @@ export interface VisitReportRequest {
   total_km: number | string;
   fuel_litres: number | string;
   fuel_cost: number | string;
+  hire_vehicle_cost?: number | string;
   accommodation_days: number | string;
   accommodation_cost: number | string;
   breakfast_cost: number | string;
@@ -199,6 +200,9 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
     { text: "Cost Summary", size: 13, bold: true, gap: 6 },
     { text: `Total kilometres: ${Number(request.total_km).toLocaleString("en-KE")} KM` },
     { text: `Fuel: ${Number(request.fuel_litres).toFixed(1)} L - ${money(request.fuel_cost)}` },
+    ...(Number(request.hire_vehicle_cost ?? 0) > 0
+      ? [{ text: `Hire vehicle: ${money(request.hire_vehicle_cost)}` }]
+      : []),
     {
       text: `Accommodation: ${request.accommodation_days} overnight(s) - ${money(request.accommodation_cost)}`,
     },

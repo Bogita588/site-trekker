@@ -60,6 +60,7 @@ type ReportRow = {
   approval_comment: string | null;
   fuel_litres: number;
   fuel_cost: number;
+  hire_vehicle_cost: number;
   accommodation_days: number;
   accommodation_cost: number;
   breakfast_cost: number;
@@ -84,6 +85,7 @@ function toVisitReportRequest(row: ReportRow): VisitReportRequest {
     total_km: row.total_km,
     fuel_litres: row.fuel_litres,
     fuel_cost: row.fuel_cost,
+    hire_vehicle_cost: row.hire_vehicle_cost,
     accommodation_days: row.accommodation_days,
     accommodation_cost: row.accommodation_cost,
     breakfast_cost: row.breakfast_cost,

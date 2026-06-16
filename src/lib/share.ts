@@ -4,6 +4,7 @@ export interface ShareRequest {
   id: string;
   requester_name: string;
   vehicle_name: string;
+  vehicle_choice?: string | null;
   start_date: string;
   end_date: string;
   total_km: number;
@@ -53,11 +54,16 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   );
   lines.push("");
   lines.push(`Total KM: ${r.total_km}`);
-  lines.push(
-    `Fuel (${r.fuel_type ?? "diesel"}): ${r.fuel_litres.toFixed(1)} L — ${formatKES(r.fuel_cost)}`,
-  );
+  if (r.vehicle_choice === "online") {
+    lines.push("Fuel: Excluded");
+    lines.push("Online ride fare: Excluded until receipt");
+  } else {
+    lines.push(
+      `Fuel (${r.fuel_type ?? "diesel"}): ${r.fuel_litres.toFixed(1)} L — ${formatKES(r.fuel_cost)}`,
+    );
+  }
   if (Number(r.hire_vehicle_cost ?? 0) > 0) {
-    lines.push(`Hire vehicle: ${formatKES(Number(r.hire_vehicle_cost))}`);
+    lines.push(`Car hire: ${formatKES(Number(r.hire_vehicle_cost))}`);
   }
   lines.push(`Accommodation: ${formatKES(r.accommodation_cost)}`);
   lines.push(`${mealLabel("Breakfast", r.breakfast_servings)}: ${formatKES(r.breakfast_cost)}`);

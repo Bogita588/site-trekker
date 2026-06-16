@@ -356,6 +356,9 @@ export type Database = {
         }
         Returns: {
           is_taken: boolean
+          taken_start_date: string | null
+          taken_end_date: string | null
+          taken_status: string | null
           vehicle_id: string
           vehicle_name: string
         }[]

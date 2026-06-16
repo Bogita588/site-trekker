@@ -124,6 +124,7 @@ function RequestDetails() {
   const canPublish = isOwner && r.status === "draft";
   const canShare = r.status !== "draft";
   const fuelType = r.fuel_type === "petrol" ? "petrol" : "diesel";
+  const isOnlineRideBooking = r.vehicle_choice === "online";
   const selectedFuelRate = Number(r.fuel_rate);
   const breakfastServings = mealServingsFromCost(
     r.breakfast_servings,
@@ -136,7 +137,8 @@ function RequestDetails() {
     requesterName: r.requester_name,
     vehicleId: r.vehicle_id,
     vehicleName: r.vehicle_name,
-    vehicleChoice: r.vehicle_choice === "hire" ? "hire" : "company",
+    vehicleChoice:
+      r.vehicle_choice === "online" ? "online" : r.vehicle_choice === "hire" ? "hire" : "company",
     hireVehicleCost: Number(r.hire_vehicle_cost),
     startDate: r.start_date,
     endDate: r.end_date,
@@ -170,6 +172,7 @@ function RequestDetails() {
     id: r.id,
     requester_name: r.requester_name,
     vehicle_name: r.vehicle_name,
+    vehicle_choice: r.vehicle_choice,
     start_date: r.start_date,
     end_date: r.end_date,
     total_km: r.total_km,
@@ -204,6 +207,7 @@ function RequestDetails() {
       id: r.id,
       requester_name: r.requester_name,
       vehicle_name: r.vehicle_name,
+      vehicle_choice: r.vehicle_choice,
       start_date: r.start_date,
       end_date: r.end_date,
       total_km: Number(r.total_km),
@@ -246,7 +250,7 @@ function RequestDetails() {
       toast.error(error.message);
       return;
     }
-    toast.success(confirm === "approve" ? "Request approved" : "Request rejected");
+    toast.success(confirm === "approve" ? "Request approved" : "Request sent back for review");
     qc.invalidateQueries({ queryKey: ["request", id] });
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -410,12 +414,19 @@ function RequestDetails() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row
-              label={`Fuel (${fuelType}, ${Number(r.fuel_litres).toFixed(1)} L · ${r.total_km} KM)`}
-              value={formatKES(r.fuel_cost)}
-            />
+            {isOnlineRideBooking ? (
+              <>
+                <Row label="Fuel" value="Excluded" />
+                <Row label="Online ride fare" value="Excluded until receipt" />
+              </>
+            ) : (
+              <Row
+                label={`Fuel (${fuelType}, ${Number(r.fuel_litres).toFixed(1)} L · ${r.total_km} KM)`}
+                value={formatKES(r.fuel_cost)}
+              />
+            )}
             {Number(r.hire_vehicle_cost) > 0 && (
-              <Row label="Hire vehicle" value={formatKES(r.hire_vehicle_cost)} />
+              <Row label="Car hire" value={formatKES(r.hire_vehicle_cost)} />
             )}
             <Row label="Accommodation" value={formatKES(r.accommodation_cost)} />
             <Row
@@ -554,7 +565,7 @@ function RequestDetails() {
               </Button>
               <Button onClick={() => setConfirm("reject")} variant="destructive">
                 <XCircle className="h-4 w-4 mr-2" />
-                Reject
+                Send back for review
               </Button>
             </div>
           </CardContent>
@@ -565,16 +576,18 @@ function RequestDetails() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirm === "approve" ? "Approve" : "Reject"} this request?
+              {confirm === "approve" ? "Approve" : "Send back for review"} this request?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This will change the request status and notify the requester.
+              {confirm === "approve"
+                ? "This will approve the request."
+                : "This will return the request to the requester for edits."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleAction} disabled={acting}>
-              {confirm === "approve" ? "Approve" : "Reject"}
+              {confirm === "approve" ? "Approve" : "Send back for review"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

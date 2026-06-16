@@ -53,6 +53,7 @@ type ReportRow = {
   id: string;
   requester_name: string;
   vehicle_name: string;
+  vehicle_choice: string | null;
   start_date: string;
   end_date: string;
   status: string;
@@ -84,6 +85,7 @@ function toVisitReportRequest(row: ReportRow): VisitReportRequest {
     id: row.id,
     requester_name: row.requester_name,
     vehicle_name: row.vehicle_name,
+    vehicle_choice: row.vehicle_choice,
     start_date: row.start_date,
     end_date: row.end_date,
     total_km: row.total_km,

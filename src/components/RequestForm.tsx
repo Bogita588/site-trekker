@@ -43,7 +43,7 @@ import {
   UsersRound,
   WalletCards,
 } from "lucide-react";
-import { formatKES, daysBetween } from "@/lib/format";
+import { formatKES, formatDate, daysBetween } from "@/lib/format";
 
 export interface ProjectInput {
   project_name: string;
@@ -93,8 +93,19 @@ interface RequestFormProps {
 const STEPS = ["Basics", "Projects", "Team", "Costs", "Review"];
 const STEP_ICONS = [ClipboardList, MapPinned, UsersRound, WalletCards, Eye];
 const HIRE_VEHICLE_SELECT_VALUE = "__hire_vehicle__";
+const ONLINE_RIDE_SELECT_VALUE = "__online_ride_booking__";
+const CAR_HIRE_NAME = "Car hire";
+const ONLINE_RIDE_NAME = "Online ride booking";
+const CAR_HIRE_NAMES = new Set(["car hire", "hire vehicle"]);
+const ONLINE_RIDE_NAMES = new Set([
+  "online ride booking",
+  "online car booking",
+  "uber/bolt",
+  "uber",
+  "bolt",
+]);
 
-type VehicleChoice = "company" | "hire";
+type VehicleChoice = "company" | "hire" | "online";
 type FuelType = "diesel" | "petrol";
 type VehicleAvailabilityRow =
   Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
@@ -150,6 +161,37 @@ function isBrowser() {
   return typeof window !== "undefined";
 }
 
+function isCarHireName(name: string) {
+  return CAR_HIRE_NAMES.has(name.trim().toLowerCase());
+}
+
+function isOnlineRideName(name: string) {
+  return ONLINE_RIDE_NAMES.has(name.trim().toLowerCase());
+}
+
+function vehicleTakenStatusLabel(status: string | null) {
+  if (status === "approved") return "Approved";
+  if (status === "pending") return "Pending approval";
+  return null;
+}
+
+function vehicleTakenPeriod(vehicle: VehicleAvailabilityRow) {
+  if (!vehicle.taken_start_date || !vehicle.taken_end_date) {
+    return "Booked for overlapping dates";
+  }
+
+  return `${formatDate(vehicle.taken_start_date)} to ${formatDate(vehicle.taken_end_date)}`;
+}
+
+function vehicleTakenDetail(vehicle: VehicleAvailabilityRow) {
+  const details = [vehicleTakenPeriod(vehicle)];
+  const status = vehicleTakenStatusLabel(vehicle.taken_status);
+
+  if (status) details.push(status);
+
+  return details.join(" · ");
+}
+
 export function RequestForm({
   mode,
   requestId,
@@ -161,7 +203,11 @@ export function RequestForm({
   const navigate = useNavigate();
   const inferredInitialVehicleChoice: VehicleChoice =
     initialData?.vehicleChoice ??
-    (initialData?.vehicleName.toLowerCase() === "hire vehicle" ? "hire" : "company");
+    (initialData?.vehicleName && isOnlineRideName(initialData.vehicleName)
+      ? "online"
+      : initialData?.vehicleName && isCarHireName(initialData.vehicleName)
+        ? "hire"
+        : "company");
 
   const { data: settings } = useQuery({
     queryKey: ["settings"],
@@ -384,6 +430,7 @@ export function RequestForm({
   const vehicleOptions = vehicleAvailability?.rows ?? [];
   const vehicleSchemaReady = vehicleAvailability?.schemaReady ?? true;
   const vehiclesReady = dateRangeIsValid && !vehiclesLoading;
+  const takenVehicleOptions = vehicleOptions.filter((vehicle) => vehicle.is_taken);
   const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.vehicle_id === vehicleId);
   const selectedCompanyVehicleIsTaken =
     vehicleChoice === "company" && Boolean(selectedVehicle?.is_taken);
@@ -392,7 +439,6 @@ export function RequestForm({
     vehicleOptions.length > 0 &&
     vehicleOptions.every((vehicle) => vehicle.is_taken);
   const noCompanyVehicles = vehiclesReady && vehicleOptions.length === 0;
-  const canUseHireVehicle = !vehicleSchemaReady || allCompanyVehiclesTaken || noCompanyVehicles;
   const hireVehicleCostNumber = Number(hireVehicleCost);
   const hireVehicleCostValue =
     hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber) ? 0 : hireVehicleCostNumber;
@@ -400,20 +446,15 @@ export function RequestForm({
   useEffect(() => {
     if (!vehiclesReady) return;
 
-    if (!vehicleSchemaReady && vehicleChoice !== "hire") {
-      setVehicleChoice("hire");
+    if (!vehicleSchemaReady && vehicleChoice === "company") {
+      setVehicleChoice("online");
       setVehicleId(null);
-      setVehicleName("Hire vehicle");
+      setVehicleName(ONLINE_RIDE_NAME);
+      setHireVehicleCost("");
       return;
     }
 
-    if (vehicleChoice === "hire") {
-      if (!canUseHireVehicle) {
-        setVehicleChoice("company");
-        setVehicleId(null);
-        setVehicleName("");
-        setHireVehicleCost("");
-      }
+    if (vehicleChoice !== "company") {
       return;
     }
 
@@ -432,7 +473,6 @@ export function RequestForm({
       setVehicleName(selectedVehicle.vehicle_name);
     }
   }, [
-    canUseHireVehicle,
     selectedVehicle,
     vehicleSchemaReady,
     vehicleChoice,
@@ -444,12 +484,16 @@ export function RequestForm({
 
   const totalKmValue = Number(totalKm);
   const totalKmNumber = Number.isFinite(totalKmValue) ? totalKmValue : 0;
+  const onlineRideBooking = vehicleChoice === "online";
   const selectedFuelRate = fuelType === "petrol" ? petrolRate : dieselRate;
   const fuelLitres = useMemo(
     () => (fuelConsumption > 0 ? totalKmNumber / fuelConsumption : 0),
     [totalKmNumber, fuelConsumption],
   );
   const fuelCost = useMemo(() => fuelLitres * selectedFuelRate, [fuelLitres, selectedFuelRate]);
+  const requestFuelLitres = onlineRideBooking ? 0 : fuelLitres;
+  const requestFuelCost = onlineRideBooking ? 0 : fuelCost;
+  const requestHireVehicleCost = vehicleChoice === "hire" ? hireVehicleCostValue : 0;
   const visitDays = useMemo(
     () => Math.max(1, daysBetween(startDate, endDate)),
     [startDate, endDate],
@@ -468,7 +512,7 @@ export function RequestForm({
   const accomCost = effectiveOvernightDays * teamSize * accommodationRate;
   const breakfastCost = breakfastServingsValue * breakfastRate;
   const lunchCost = lunchServingsValue * lunchRate;
-  const grandTotal = fuelCost + accomCost + breakfastCost + lunchCost + hireVehicleCostValue;
+  const grandTotal = requestFuelCost + accomCost + breakfastCost + lunchCost + requestHireVehicleCost;
 
   const validateStep = (s: number): string | null => {
     if (s === 0) {
@@ -477,12 +521,8 @@ export function RequestForm({
       if (new Date(startDate) > new Date(endDate)) return "Start date cannot be after end date";
       if (!vehiclesReady) return "Vehicle availability is still loading";
       if (vehicleChoice === "hire") {
-        if (!canUseHireVehicle) {
-          return "Hire vehicle can only be used when all company vehicles are taken";
-        }
-        if (hireVehicleCostValue <= 0) return "Hire vehicle price is required";
+        if (hireVehicleCostValue <= 0) return "Car hire price is required";
       } else {
-        if (allCompanyVehiclesTaken || noCompanyVehicles) return "Choose hire vehicle";
         if (!vehicleId) return "Select an available vehicle";
         if (selectedCompanyVehicleIsTaken) {
           return "Selected vehicle is already taken for this period";
@@ -492,7 +532,9 @@ export function RequestForm({
     if (s === 1) {
       const valid = projects.filter((p) => p.project_name.trim());
       if (valid.length === 0) return "Add at least one project";
-      if (totalKmNumber <= 0) return "Enter the total kilometres for all site visits";
+      if (!onlineRideBooking && totalKmNumber <= 0) {
+        return "Enter the total kilometres for all site visits";
+      }
       if (
         projects.some(
           (p) =>
@@ -541,7 +583,15 @@ export function RequestForm({
     if (value === HIRE_VEHICLE_SELECT_VALUE) {
       setVehicleChoice("hire");
       setVehicleId(null);
-      setVehicleName("Hire vehicle");
+      setVehicleName(CAR_HIRE_NAME);
+      return;
+    }
+
+    if (value === ONLINE_RIDE_SELECT_VALUE) {
+      setVehicleChoice("online");
+      setVehicleId(null);
+      setVehicleName(ONLINE_RIDE_NAME);
+      setHireVehicleCost("");
       return;
     }
 
@@ -554,7 +604,11 @@ export function RequestForm({
   };
 
   const vehicleSelectValue =
-    vehicleChoice === "hire" ? HIRE_VEHICLE_SELECT_VALUE : (vehicleId ?? "");
+    vehicleChoice === "hire"
+      ? HIRE_VEHICLE_SELECT_VALUE
+      : vehicleChoice === "online"
+        ? ONLINE_RIDE_SELECT_VALUE
+        : (vehicleId ?? "");
   const vehicleSelectPlaceholder = !dateRangeIsValid
     ? "Select dates first"
     : vehiclesLoading
@@ -565,7 +619,12 @@ export function RequestForm({
     setSubmitting(true);
     const validProjects = projects.filter((p) => p.project_name.trim());
     const validMembers = members.filter((m) => m.member_name.trim());
-    const savedVehicleName = vehicleChoice === "hire" ? "Hire vehicle" : vehicleName.trim();
+    const savedVehicleName =
+      vehicleChoice === "hire"
+        ? CAR_HIRE_NAME
+        : vehicleChoice === "online"
+          ? ONLINE_RIDE_NAME
+          : vehicleName.trim();
     const commonRequestPayload: SiteVisitRequestCommonPayload = {
       requester_name: requesterName.trim(),
       vehicle_name: savedVehicleName,
@@ -573,9 +632,9 @@ export function RequestForm({
       start_date: startDate,
       end_date: endDate,
       total_km: totalKmNumber,
-      fuel_litres: fuelLitres,
+      fuel_litres: requestFuelLitres,
       fuel_rate: selectedFuelRate,
-      fuel_cost: fuelCost,
+      fuel_cost: requestFuelCost,
       fuel_type: fuelType,
       accommodation_days: effectiveOvernightDays,
       accommodation_rate: accommodationRate,
@@ -592,7 +651,7 @@ export function RequestForm({
     if (vehicleSchemaReady) {
       commonRequestPayload.vehicle_id = vehicleChoice === "company" ? vehicleId : null;
       commonRequestPayload.vehicle_choice = vehicleChoice;
-      commonRequestPayload.hire_vehicle_cost = vehicleChoice === "hire" ? hireVehicleCostValue : 0;
+      commonRequestPayload.hire_vehicle_cost = requestHireVehicleCost;
     }
 
     const draftStatePayload = {
@@ -691,7 +750,7 @@ export function RequestForm({
     <div className="space-y-5">
       <div className="border-b pb-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          {mode === "edit" ? "Rejected request update" : "Draft request"}
+          {mode === "edit" ? "Request review update" : "Draft request"}
         </p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           {mode === "edit" ? "Edit Site Visit Request" : "New Site Visit Request"}
@@ -785,7 +844,14 @@ export function RequestForm({
                           disabled={vehicle.is_taken}
                         >
                           <span className="flex w-full items-center justify-between gap-3">
-                            <span className="truncate">{vehicle.vehicle_name}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{vehicle.vehicle_name}</span>
+                              {vehicle.is_taken && (
+                                <span className="block truncate text-[11px] text-muted-foreground">
+                                  {vehicleTakenDetail(vehicle)}
+                                </span>
+                              )}
+                            </span>
                             <span
                               className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
                                 vehicle.is_taken
@@ -798,22 +864,37 @@ export function RequestForm({
                           </span>
                         </SelectItem>
                       ))}
-                      {canUseHireVehicle && (
-                        <>
-                          {vehicleOptions.length > 0 && <SelectSeparator />}
-                          <SelectItem value={HIRE_VEHICLE_SELECT_VALUE}>Hire vehicle</SelectItem>
-                        </>
-                      )}
+                      {vehicleOptions.length > 0 && <SelectSeparator />}
+                      <SelectItem value={HIRE_VEHICLE_SELECT_VALUE}>{CAR_HIRE_NAME}</SelectItem>
+                      <SelectItem value={ONLINE_RIDE_SELECT_VALUE}>{ONLINE_RIDE_NAME}</SelectItem>
                     </SelectContent>
                   </Select>
                   {dateRangeIsValid && vehiclesReady && (
                     <p className="text-xs text-muted-foreground">
                       {!vehicleSchemaReady
-                        ? "Company vehicle list is not ready. Use hire vehicle for this request."
-                        : canUseHireVehicle
+                        ? "Company vehicle list is not ready. Use car hire or online ride booking."
+                        : noCompanyVehicles
+                          ? "No company vehicles are available. Use car hire or online ride booking."
+                        : allCompanyVehiclesTaken
                           ? "All company vehicles are taken for this period."
-                          : "Taken vehicles are unavailable for this period."}
+                          : "Choose a company vehicle, car hire, or online ride booking."}
                     </p>
+                  )}
+                  {vehiclesReady && takenVehicleOptions.length > 0 && (
+                    <div className="space-y-1 rounded-md border border-dashed bg-muted/20 p-3 text-xs">
+                      <div className="font-semibold text-foreground">Taken vehicle dates</div>
+                      {takenVehicleOptions.map((vehicle) => (
+                        <div
+                          key={vehicle.vehicle_id}
+                          className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                        >
+                          <span className="font-medium">{vehicle.vehicle_name}</span>
+                          <span className="text-muted-foreground sm:text-right">
+                            {vehicleTakenDetail(vehicle)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                   {selectedCompanyVehicleIsTaken && (
                     <p className="text-xs font-medium text-destructive">
@@ -823,7 +904,7 @@ export function RequestForm({
                 </div>
                 {vehicleChoice === "hire" && (
                   <div className="space-y-2 sm:col-span-2">
-                    <Label>Hire vehicle price (KES)</Label>
+                    <Label>Car hire price (KES)</Label>
                     <Input
                       type="number"
                       min={0}
@@ -912,7 +993,11 @@ export function RequestForm({
               ))}
               <div className="rounded-md border bg-background p-4">
                 <div className="space-y-2">
-                  <Label>Total kilometres for all site visits</Label>
+                  <Label>
+                    {onlineRideBooking
+                      ? "Total kilometres for all site visits (optional)"
+                      : "Total kilometres for all site visits"}
+                  </Label>
                   <Input
                     type="number"
                     min={0}
@@ -988,36 +1073,40 @@ export function RequestForm({
           {step === 3 && (
             <div className="space-y-5">
               <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Fuel type</Label>
-                  <Select
-                    value={fuelType}
-                    onValueChange={(value) => setFuelType(value as FuelType)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="diesel">Diesel</SelectItem>
-                      <SelectItem value="petrol">Petrol</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <RateField
-                  label="Diesel rate (KES per litre)"
-                  value={dieselRate}
-                  onChange={setDieselRate}
-                />
-                <RateField
-                  label="Petrol rate (KES per litre)"
-                  value={petrolRate}
-                  onChange={setPetrolRate}
-                />
-                <RateField
-                  label="Fuel consumption (KM per litre)"
-                  value={fuelConsumption}
-                  onChange={setFuelConsumption}
-                />
+                {!onlineRideBooking && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label>Fuel type</Label>
+                      <Select
+                        value={fuelType}
+                        onValueChange={(value) => setFuelType(value as FuelType)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="diesel">Diesel</SelectItem>
+                          <SelectItem value="petrol">Petrol</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <RateField
+                      label="Diesel rate (KES per litre)"
+                      value={dieselRate}
+                      onChange={setDieselRate}
+                    />
+                    <RateField
+                      label="Petrol rate (KES per litre)"
+                      value={petrolRate}
+                      onChange={setPetrolRate}
+                    />
+                    <RateField
+                      label="Fuel consumption (KM per litre)"
+                      value={fuelConsumption}
+                      onChange={setFuelConsumption}
+                    />
+                  </>
+                )}
                 <RateField
                   label="Accommodation rate (per person/day)"
                   value={accommodationRate}
@@ -1076,10 +1165,12 @@ export function RequestForm({
               <CostSummary
                 {...{
                   fuelType,
-                  fuelLitres,
+                  fuelLitres: requestFuelLitres,
                   fuelRate: selectedFuelRate,
-                  fuelCost,
-                  hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
+                  fuelCost: requestFuelCost,
+                  fuelExcluded: onlineRideBooking,
+                  onlineRideBooking,
+                  hireVehicleCost: requestHireVehicleCost,
                   accomCost,
                   breakfastServings: breakfastServingsValue,
                   breakfastCost,
@@ -1101,13 +1192,23 @@ export function RequestForm({
                 <Row label="Requester" value={requesterName} />
                 <Row label="Vehicle" value={vehicleName} />
                 {vehicleChoice === "hire" && (
-                  <Row label="Hire vehicle price" value={formatKES(hireVehicleCostValue)} />
+                  <Row label="Car hire price" value={formatKES(hireVehicleCostValue)} />
+                )}
+                {onlineRideBooking && (
+                  <Row label="Online ride fare" value="Excluded until receipt" />
                 )}
                 <Row
                   label="Dates"
                   value={`${startDate} to ${endDate} (${visitDays} day${visitDays === 1 ? "" : "s"})`}
                 />
-                <Row label="Total KM" value={`${totalKmNumber.toLocaleString()} KM`} />
+                <Row
+                  label="Total KM"
+                  value={
+                    onlineRideBooking && totalKmNumber <= 0
+                      ? "Not entered"
+                      : `${totalKmNumber.toLocaleString()} KM`
+                  }
+                />
               </ReviewSection>
               <ReviewSection title={`Projects (${projects.filter((p) => p.project_name).length})`}>
                 {projects
@@ -1140,10 +1241,12 @@ export function RequestForm({
               <CostSummary
                 {...{
                   fuelType,
-                  fuelLitres,
+                  fuelLitres: requestFuelLitres,
                   fuelRate: selectedFuelRate,
-                  fuelCost,
-                  hireVehicleCost: vehicleChoice === "hire" ? hireVehicleCostValue : 0,
+                  fuelCost: requestFuelCost,
+                  fuelExcluded: onlineRideBooking,
+                  onlineRideBooking,
+                  hireVehicleCost: requestHireVehicleCost,
                   accomCost,
                   breakfastServings: breakfastServingsValue,
                   breakfastCost,
@@ -1262,6 +1365,8 @@ function CostSummary({
   fuelLitres,
   fuelRate,
   fuelCost,
+  fuelExcluded,
+  onlineRideBooking,
   hireVehicleCost,
   accomCost,
   breakfastServings,
@@ -1278,6 +1383,8 @@ function CostSummary({
   fuelLitres: number;
   fuelRate: number;
   fuelCost: number;
+  fuelExcluded: boolean;
+  onlineRideBooking: boolean;
   hireVehicleCost: number;
   accomCost: number;
   breakfastServings: number;
@@ -1293,11 +1400,16 @@ function CostSummary({
   return (
     <div className="space-y-2 rounded-md border bg-background p-4">
       <div className="mb-2 font-semibold">Cost breakdown</div>
-      <Row
-        label={`Fuel (${fuelType}, ${fuelLitres.toFixed(1)} L x ${formatKES(fuelRate)})`}
-        value={formatKES(fuelCost)}
-      />
-      {hireVehicleCost > 0 && <Row label="Hire vehicle" value={formatKES(hireVehicleCost)} />}
+      {fuelExcluded ? (
+        <Row label="Fuel" value="Excluded" />
+      ) : (
+        <Row
+          label={`Fuel (${fuelType}, ${fuelLitres.toFixed(1)} L x ${formatKES(fuelRate)})`}
+          value={formatKES(fuelCost)}
+        />
+      )}
+      {onlineRideBooking && <Row label="Online ride fare" value="Excluded until receipt" />}
+      {hireVehicleCost > 0 && <Row label="Car hire" value={formatKES(hireVehicleCost)} />}
       <Row
         label={`Accommodation (${overnightDays} overnight x ${teamSize})`}
         value={formatKES(accomCost)}

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -13,6 +14,7 @@ import { RequestForm, type RequestFormInitialData } from "@/components/RequestFo
 import { formatKES, formatDate } from "@/lib/format";
 import { buildMessage, whatsappLink, mailtoLink } from "@/lib/share";
 import { downloadVisitReport, type VisitReportRequest } from "@/lib/pdf-report";
+import { notifyAdminsOfPublishedRequest } from "@/lib/api/whatsapp.functions";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -69,6 +71,7 @@ function RequestDetails() {
   const { user, isAdmin } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const notifyAdmins = useServerFn(notifyAdminsOfPublishedRequest);
   const [comment, setComment] = useState("");
   const [confirm, setConfirm] = useState<"approve" | "reject" | null>(null);
   const [acting, setActing] = useState(false);
@@ -267,15 +270,37 @@ function RequestDetails() {
       rejected_at: null,
     };
     const { error } = await supabase.from("site_visit_requests").update(update).eq("id", r.id);
-    setPublishing(false);
     if (error) {
+      setPublishing(false);
       toast.error(error.message);
       return;
     }
-    toast.success("Request published to admin portals");
     qc.invalidateQueries({ queryKey: ["request", id] });
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
+
+    try {
+      const result = await notifyAdmins({ data: { request_id: r.id } });
+      if (result.sent === result.recipients && result.sent > 0) {
+        toast.success(
+          `Request published and sent to ${result.sent} admin${result.sent === 1 ? "" : "s"} on WhatsApp`,
+        );
+      } else if (result.sent > 0) {
+        toast.warning(
+          `Request published. WhatsApp sent to ${result.sent} of ${result.recipients} admins.`,
+        );
+      } else if (result.recipients === 0) {
+        toast.warning("Request published. No admin WhatsApp numbers are configured.");
+      } else {
+        toast.warning("Request published, but WhatsApp delivery failed for all admins.");
+      }
+    } catch (notificationError) {
+      const message =
+        notificationError instanceof Error ? notificationError.message : "WhatsApp send failed";
+      toast.warning(`Request published, but WhatsApp was not sent: ${message}`);
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handleDelete = async () => {

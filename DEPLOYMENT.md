@@ -23,6 +23,11 @@ Set these in Vercel Project Settings -> Environment Variables:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `APP_BASE_URL`
 - `VITE_APP_BASE_URL`
+- `WHATSAPP_ACCESS_TOKEN`
+- `WHATSAPP_PHONE_NUMBER_ID`
+- `WHATSAPP_GRAPH_API_VERSION`
+- `WHATSAPP_SITE_VISIT_TEMPLATE_NAME`
+- `WHATSAPP_TEMPLATE_LANGUAGE`
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
@@ -31,6 +36,20 @@ Set both `APP_BASE_URL` and `VITE_APP_BASE_URL` to `https://site-trekker.vercel.
 `APP_BASE_URL` is used by server-side admin invites. `VITE_APP_BASE_URL` is used by the browser registration flow. If either value is missing, the app falls back to `https://site-trekker.vercel.app` for invite and signup verification redirects.
 
 If you add or change environment variables after a deployment, redeploy the app. Make sure the variable is added to the same environment that serves the URL you are testing: Production for the live production URL, Preview for preview deployments.
+
+## WhatsApp Publication Notifications
+
+The `Publish to admins` action sends an approved WhatsApp Business Cloud API template to every admin with a WhatsApp number configured on the Users page.
+
+Create and approve a template named `site_visit_request_published` with language `en_US` and these four body parameters in order:
+
+```text
+New site visit request from {{1}}.
+Travel dates: {{2}} to {{3}}.
+Review: {{4}}
+```
+
+Set `WHATSAPP_GRAPH_API_VERSION` to a currently supported Meta Graph API version in `vXX.X` format. The access token must have the `whatsapp_business_messaging` permission. All WhatsApp variables are server-only and must never use a `VITE_` prefix.
 
 ## Supabase Auth URLs and SMTP
 

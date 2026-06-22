@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_whatsapp_recipients: {
+        Row: {
+          is_enabled: boolean
+          updated_at: string
+          user_id: string
+          whatsapp_number: string
+        }
+        Insert: {
+          is_enabled?: boolean
+          updated_at?: string
+          user_id: string
+          whatsapp_number: string
+        }
+        Update: {
+          is_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+          whatsapp_number?: string
+        }
+        Relationships: []
+      }
       admin_registration_settings: {
         Row: {
           admin_registration_code: string | null

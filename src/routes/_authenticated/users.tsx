@@ -33,13 +33,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Mail, Pencil, Trash2, UserPlus, Users as UsersIcon, ShieldCheck } from "lucide-react";
 import {
-  deleteUser,
-  inviteUser,
-  listUsers,
-  updateUser,
-} from "@/lib/api/users.functions";
+  Mail,
+  MessageCircle,
+  Pencil,
+  Trash2,
+  UserPlus,
+  Users as UsersIcon,
+  ShieldCheck,
+} from "lucide-react";
+import { deleteUser, inviteUser, listUsers, updateUser } from "@/lib/api/users.functions";
 
 export const Route = createFileRoute("/_authenticated/users")({
   head: () => ({ meta: [{ title: "Users" }] }),
@@ -78,8 +81,12 @@ function UsersPage() {
   const [deleting, setDeleting] = useState<Row | null>(null);
 
   const inviteMut = useMutation({
-    mutationFn: (vars: { email: string; full_name: string; role: "admin" | "requester" }) =>
-      invite({ data: vars }),
+    mutationFn: (vars: {
+      email: string;
+      full_name: string;
+      role: "admin" | "requester";
+      whatsapp_number: string | null;
+    }) => invite({ data: vars }),
     onSuccess: () => {
       toast.success("Invitation sent");
       setInviteOpen(false);
@@ -89,8 +96,12 @@ function UsersPage() {
   });
 
   const updateMut = useMutation({
-    mutationFn: (vars: { user_id: string; full_name?: string; role?: "admin" | "requester" }) =>
-      update({ data: vars }),
+    mutationFn: (vars: {
+      user_id: string;
+      full_name?: string;
+      role?: "admin" | "requester";
+      whatsapp_number?: string | null;
+    }) => update({ data: vars }),
     onSuccess: () => {
       toast.success("User updated");
       setEditing(null);
@@ -158,15 +169,10 @@ function UsersPage() {
                 const isSelf = u.id === user?.id;
                 const pending = !u.email_confirmed_at;
                 return (
-                  <div
-                    key={u.id}
-                    className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6"
-                  >
+                  <div key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
                     <div className="flex-1 min-w-[200px]">
                       <div className="flex items-center gap-2">
-                        <span className="font-medium">
-                          {u.full_name || u.email || "—"}
-                        </span>
+                        <span className="font-medium">{u.full_name || u.email || "—"}</span>
                         {isSelf && (
                           <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                             You
@@ -179,6 +185,11 @@ function UsersPage() {
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground">{u.email}</div>
+                      {u.role === "admin" && u.whatsapp_number && (
+                        <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                          <MessageCircle className="h-3 w-3" />+{u.whatsapp_number}
+                        </div>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <span
@@ -191,11 +202,7 @@ function UsersPage() {
                         {u.role === "admin" && <ShieldCheck className="h-3 w-3" />}
                         {u.role}
                       </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEditing(u)}
-                      >
+                      <Button variant="outline" size="sm" onClick={() => setEditing(u)}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                       <Button
@@ -233,8 +240,8 @@ function UsersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this user?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes {deleting?.email}. Their requests will be detached
-              or cascaded per database rules.
+              This permanently removes {deleting?.email}. Their requests will be detached or
+              cascaded per database rules.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -271,18 +278,25 @@ function InviteDialog({
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onSubmit: (v: { email: string; full_name: string; role: "admin" | "requester" }) => void;
+  onSubmit: (v: {
+    email: string;
+    full_name: string;
+    role: "admin" | "requester";
+    whatsapp_number: string | null;
+  }) => void;
   submitting: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"admin" | "requester">("requester");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
 
   useEffect(() => {
     if (open) {
       setEmail("");
       setFullName("");
       setRole("requester");
+      setWhatsappNumber("");
     }
   }, [open]);
 
@@ -299,7 +313,12 @@ function InviteDialog({
           onSubmit={(e) => {
             e.preventDefault();
             if (!fullName.trim() || !email.trim()) return;
-            onSubmit({ email: email.trim(), full_name: fullName.trim(), role });
+            onSubmit({
+              email: email.trim(),
+              full_name: fullName.trim(),
+              role,
+              whatsapp_number: role === "admin" ? whatsappNumber.trim() : null,
+            });
           }}
           className="space-y-3"
         >
@@ -309,12 +328,7 @@ function InviteDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Email</Label>
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </div>
           <div className="space-y-1.5">
             <Label>Role</Label>
@@ -328,6 +342,19 @@ function InviteDialog({
               </SelectContent>
             </Select>
           </div>
+          {role === "admin" && (
+            <div className="space-y-1.5">
+              <Label>Admin WhatsApp number</Label>
+              <Input
+                type="tel"
+                inputMode="tel"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                placeholder="+254712345678"
+                required
+              />
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={submitting}>
               <Mail className="mr-2 h-4 w-4" />
@@ -349,17 +376,24 @@ function EditDialog({
 }: {
   user: Row | null;
   onOpenChange: (o: boolean) => void;
-  onSubmit: (v: { user_id: string; full_name?: string; role?: "admin" | "requester" }) => void;
+  onSubmit: (v: {
+    user_id: string;
+    full_name?: string;
+    role?: "admin" | "requester";
+    whatsapp_number?: string | null;
+  }) => void;
   submitting: boolean;
   selfId?: string;
 }) {
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"admin" | "requester">("requester");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
 
   useEffect(() => {
     if (user) {
       setFullName(user.full_name ?? "");
       setRole(user.role);
+      setWhatsappNumber(user.whatsapp_number ? `+${user.whatsapp_number}` : "");
     }
   }, [user]);
 
@@ -380,6 +414,7 @@ function EditDialog({
               user_id: user.id,
               full_name: fullName.trim(),
               role,
+              whatsapp_number: role === "admin" ? whatsappNumber.trim() : null,
             });
           }}
           className="space-y-3"
@@ -404,11 +439,22 @@ function EditDialog({
               </SelectContent>
             </Select>
             {isSelf && (
-              <p className="text-xs text-muted-foreground">
-                You can't change your own role.
-              </p>
+              <p className="text-xs text-muted-foreground">You can't change your own role.</p>
             )}
           </div>
+          {role === "admin" && (
+            <div className="space-y-1.5">
+              <Label>Admin WhatsApp number</Label>
+              <Input
+                type="tel"
+                inputMode="tel"
+                value={whatsappNumber}
+                onChange={(e) => setWhatsappNumber(e.target.value)}
+                placeholder="+254712345678"
+                required
+              />
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={submitting}>
               {submitting ? "Saving…" : "Save changes"}

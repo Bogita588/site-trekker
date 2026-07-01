@@ -257,6 +257,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["request", id] });
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
   };
 
   const handlePublish = async () => {
@@ -278,6 +279,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["request", id] });
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
 
     try {
       const result = await notifyAdmins({ data: { request_id: r.id } });
@@ -317,6 +319,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["my-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["reports"] });
+    qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
     navigate({ to: isAdmin ? "/all-requests" : "/requests", replace: true });
   };
 
@@ -341,6 +344,7 @@ function RequestDetails() {
             qc.invalidateQueries({ queryKey: ["all-requests"] });
             qc.invalidateQueries({ queryKey: ["dashboard"] });
             qc.invalidateQueries({ queryKey: ["reports"] });
+            qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
           }}
         />
       </div>

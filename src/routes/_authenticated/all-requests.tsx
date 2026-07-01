@@ -72,6 +72,7 @@ function AllRequests() {
     qc.invalidateQueries({ queryKey: ["my-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["reports"] });
+    qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
   };
 
   return (

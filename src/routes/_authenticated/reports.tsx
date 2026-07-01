@@ -153,40 +153,58 @@ function Reports() {
     return r;
   }, [allRows, from, to, status, vehicle, requester, county]);
 
+  const approvedRows = useMemo(() => rows.filter((r) => r.status === "approved"), [rows]);
+  const pendingRows = useMemo(() => rows.filter((r) => r.status === "pending"), [rows]);
+  const rejectedRows = useMemo(() => rows.filter((r) => r.status === "rejected"), [rows]);
+
   const byCounty = useMemo(() => {
     const map: Record<string, number> = {};
-    rows.forEach((r) =>
+    approvedRows.forEach((r) =>
       (r.site_visit_projects ?? []).forEach((p) => {
         const k = p.county || "Unknown";
         map[k] = (map[k] || 0) + 1;
       }),
     );
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
-  }, [rows]);
+  }, [approvedRows]);
 
   const byMonth = useMemo(() => {
     const map: Record<string, number> = {};
-    rows.forEach((r) => {
+    approvedRows.forEach((r) => {
       const key = r.start_date.slice(0, 7);
       map[key] = (map[key] || 0) + Number(r.total_cost);
     });
     return Object.entries(map).sort();
-  }, [rows]);
+  }, [approvedRows]);
 
   const byVehicle = useMemo(() => {
     const map: Record<string, { trips: number; km: number }> = {};
-    rows.forEach((r) => {
+    approvedRows.forEach((r) => {
       const k = r.vehicle_name;
       if (!map[k]) map[k] = { trips: 0, km: 0 };
       map[k].trips += 1;
       map[k].km += Number(r.total_km);
     });
     return Object.entries(map).sort((a, b) => b[1].km - a[1].km);
-  }, [rows]);
+  }, [approvedRows]);
+
+  const byRequester = useMemo(() => {
+    const map: Record<string, { visits: number; spend: number; km: number }> = {};
+    approvedRows.forEach((r) => {
+      const k = r.requester_name || "Unknown";
+      if (!map[k]) map[k] = { visits: 0, spend: 0, km: 0 };
+      map[k].visits += 1;
+      map[k].spend += Number(r.total_cost);
+      map[k].km += Number(r.total_km);
+    });
+    return Object.entries(map)
+      .sort((a, b) => b[1].spend - a[1].spend || b[1].visits - a[1].visits)
+      .slice(0, 10);
+  }, [approvedRows]);
 
   const byMember = useMemo(() => {
     const map: Record<string, number> = {};
-    rows.forEach((r) =>
+    approvedRows.forEach((r) =>
       (r.site_visit_team_members ?? []).forEach((m) => {
         map[m.member_name] = (map[m.member_name] || 0) + 1;
       }),
@@ -194,13 +212,18 @@ function Reports() {
     return Object.entries(map)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10);
-  }, [rows]);
+  }, [approvedRows]);
 
-  const approved = rows.filter((r) => r.status === "approved").length;
-  const rejected = rows.filter((r) => r.status === "rejected").length;
+  const approved = approvedRows.length;
+  const pending = pendingRows.length;
+  const rejected = rejectedRows.length;
+  const approvedSpend = approvedRows.reduce((sum, r) => sum + Number(r.total_cost), 0);
+  const pendingEstimate = pendingRows.reduce((sum, r) => sum + Number(r.total_cost), 0);
+  const rejectedEstimate = rejectedRows.reduce((sum, r) => sum + Number(r.total_cost), 0);
   const monthlyRows = allRows.filter(
     (r) => r.status !== "draft" && r.start_date.startsWith(reportMonth),
   );
+  const monthlyApprovedRows = monthlyRows.filter((r) => r.status === "approved");
 
   const reset = () => {
     setFrom("");
@@ -232,8 +255,8 @@ function Reports() {
                 <div>
                   <div className="font-semibold leading-tight">Monthly PDF report</div>
                   <p className="text-sm text-muted-foreground">
-                    {monthlyRows.length} visit{monthlyRows.length === 1 ? "" : "s"} in selected
-                    month.
+                    {monthlyApprovedRows.length} approved visit
+                    {monthlyApprovedRows.length === 1 ? "" : "s"} in selected month.
                   </p>
                 </div>
               </div>
@@ -250,7 +273,7 @@ function Reports() {
               onClick={() =>
                 downloadMonthlyVisitReport(reportMonth, monthlyRows.map(toVisitReportRequest))
               }
-              disabled={!reportMonth || monthlyRows.length === 0}
+              disabled={!reportMonth || monthlyApprovedRows.length === 0}
             >
               <FileDown className="mr-2 h-4 w-4" />
               Download monthly PDF
@@ -319,7 +342,7 @@ function Reports() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <ReportCard title="Site visits by county" icon={MapPinned}>
+        <ReportCard title="Approved visits by county" icon={MapPinned}>
           {byCounty.length === 0 ? (
             <Empty />
           ) : (
@@ -329,7 +352,7 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Monthly expenditure" icon={BarChart3}>
+        <ReportCard title="Approved monthly spend" icon={BarChart3}>
           {byMonth.length === 0 ? (
             <Empty />
           ) : (
@@ -337,7 +360,7 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Vehicle usage" icon={Car}>
+        <ReportCard title="Approved vehicle usage" icon={Car}>
           {byVehicle.length === 0 ? (
             <Empty />
           ) : (
@@ -347,7 +370,21 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Team participation (top 10)" icon={Users}>
+        <ReportCard title="Approved requester spend" icon={Users}>
+          {byRequester.length === 0 ? (
+            <Empty />
+          ) : (
+            byRequester.map(([k, v]) => (
+              <Row
+                key={k}
+                label={`${k} · ${v.visits} visit${v.visits === 1 ? "" : "s"}`}
+                value={formatKES(v.spend)}
+              />
+            ))
+          )}
+        </ReportCard>
+
+        <ReportCard title="Approved team participation" icon={Users}>
           {byMember.length === 0 ? (
             <Empty />
           ) : (
@@ -357,13 +394,26 @@ function Reports() {
           )}
         </ReportCard>
 
-        <ReportCard title="Approved vs rejected" icon={CalendarRange}>
-          <Row label="Approved" value={String(approved)} icon={BadgeCheck} />
-          <Row label="Rejected" value={String(rejected)} icon={XCircle} />
+        <ReportCard title="Status cost separation" icon={CalendarRange}>
+          <Row
+            label={`Approved (${approved})`}
+            value={formatKES(approvedSpend)}
+            icon={BadgeCheck}
+          />
+          <Row
+            label={`Pending (${pending})`}
+            value={formatKES(pendingEstimate)}
+            icon={ReceiptText}
+          />
+          <Row
+            label={`Rejected (${rejected})`}
+            value={formatKES(rejectedEstimate)}
+            icon={XCircle}
+          />
           <Row label="Total filtered" value={String(rows.length)} icon={ReceiptText} />
         </ReportCard>
 
-        <ReportCard title="Cost per request" icon={ReceiptText}>
+        <ReportCard title="Request values by status" icon={ReceiptText}>
           {rows.length === 0 ? (
             <Empty />
           ) : (

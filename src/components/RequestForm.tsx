@@ -107,6 +107,7 @@ const ONLINE_RIDE_NAMES = new Set([
 
 type VehicleChoice = "company" | "hire" | "online";
 type FuelType = "diesel" | "petrol";
+type VehicleAvailabilityStatus = "available" | "on_hold" | "taken";
 type VehicleAvailabilityRow =
   Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
 type SiteVisitRequestInsert = TablesInsert<"site_visit_requests">;
@@ -169,23 +170,40 @@ function isOnlineRideName(name: string) {
   return ONLINE_RIDE_NAMES.has(name.trim().toLowerCase());
 }
 
-function vehicleTakenStatusLabel(status: string | null) {
-  if (status === "approved") return "Approved";
-  if (status === "pending") return "Pending approval";
+function vehicleAvailabilityStatus(vehicle: VehicleAvailabilityRow): VehicleAvailabilityStatus {
+  if (!vehicle.is_taken) return "available";
+  return vehicle.taken_status === "pending" ? "on_hold" : "taken";
+}
+
+function vehicleAvailabilityStatusLabel(status: VehicleAvailabilityStatus) {
+  if (status === "taken") return "Taken";
+  if (status === "on_hold") return "On hold";
+  return "Available";
+}
+
+function vehicleAvailabilityBadgeClass(status: VehicleAvailabilityStatus) {
+  if (status === "taken") return "bg-destructive/10 text-destructive";
+  if (status === "on_hold") return "bg-warning/15 text-warning";
+  return "bg-accent/15 text-accent";
+}
+
+function vehicleOverlapStatusLabel(status: string | null) {
+  if (status === "approved") return "Approved request";
+  if (status === "pending") return "Pending request";
   return null;
 }
 
-function vehicleTakenPeriod(vehicle: VehicleAvailabilityRow) {
+function vehicleOverlapPeriod(vehicle: VehicleAvailabilityRow) {
   if (!vehicle.taken_start_date || !vehicle.taken_end_date) {
-    return "Booked for overlapping dates";
+    return "Reserved for overlapping dates";
   }
 
   return `${formatDate(vehicle.taken_start_date)} to ${formatDate(vehicle.taken_end_date)}`;
 }
 
-function vehicleTakenDetail(vehicle: VehicleAvailabilityRow) {
-  const details = [vehicleTakenPeriod(vehicle)];
-  const status = vehicleTakenStatusLabel(vehicle.taken_status);
+function vehicleAvailabilityDetail(vehicle: VehicleAvailabilityRow) {
+  const details = [vehicleOverlapPeriod(vehicle)];
+  const status = vehicleOverlapStatusLabel(vehicle.taken_status);
 
   if (status) details.push(status);
 
@@ -430,11 +448,11 @@ export function RequestForm({
   const vehicleOptions = vehicleAvailability?.rows ?? [];
   const vehicleSchemaReady = vehicleAvailability?.schemaReady ?? true;
   const vehiclesReady = dateRangeIsValid && !vehiclesLoading;
-  const takenVehicleOptions = vehicleOptions.filter((vehicle) => vehicle.is_taken);
+  const unavailableVehicleOptions = vehicleOptions.filter((vehicle) => vehicle.is_taken);
   const selectedVehicle = vehicleOptions.find((vehicle) => vehicle.vehicle_id === vehicleId);
-  const selectedCompanyVehicleIsTaken =
+  const selectedCompanyVehicleIsUnavailable =
     vehicleChoice === "company" && Boolean(selectedVehicle?.is_taken);
-  const allCompanyVehiclesTaken =
+  const allCompanyVehiclesUnavailable =
     vehiclesReady &&
     vehicleOptions.length > 0 &&
     vehicleOptions.every((vehicle) => vehicle.is_taken);
@@ -512,7 +530,8 @@ export function RequestForm({
   const accomCost = effectiveOvernightDays * teamSize * accommodationRate;
   const breakfastCost = breakfastServingsValue * breakfastRate;
   const lunchCost = lunchServingsValue * lunchRate;
-  const grandTotal = requestFuelCost + accomCost + breakfastCost + lunchCost + requestHireVehicleCost;
+  const grandTotal =
+    requestFuelCost + accomCost + breakfastCost + lunchCost + requestHireVehicleCost;
 
   const validateStep = (s: number): string | null => {
     if (s === 0) {
@@ -524,8 +543,8 @@ export function RequestForm({
         if (hireVehicleCostValue <= 0) return "Car hire price is required";
       } else {
         if (!vehicleId) return "Select an available vehicle";
-        if (selectedCompanyVehicleIsTaken) {
-          return "Selected vehicle is already taken for this period";
+        if (selectedCompanyVehicleIsUnavailable) {
+          return "Selected vehicle is already taken or on hold for this period";
         }
       }
     }
@@ -837,33 +856,33 @@ export function RequestForm({
                       <SelectValue placeholder={vehicleSelectPlaceholder} />
                     </SelectTrigger>
                     <SelectContent>
-                      {vehicleOptions.map((vehicle) => (
-                        <SelectItem
-                          key={vehicle.vehicle_id}
-                          value={vehicle.vehicle_id}
-                          disabled={vehicle.is_taken}
-                        >
-                          <span className="flex w-full items-center justify-between gap-3">
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate">{vehicle.vehicle_name}</span>
-                              {vehicle.is_taken && (
-                                <span className="block truncate text-[11px] text-muted-foreground">
-                                  {vehicleTakenDetail(vehicle)}
-                                </span>
-                              )}
+                      {vehicleOptions.map((vehicle) => {
+                        const availabilityStatus = vehicleAvailabilityStatus(vehicle);
+
+                        return (
+                          <SelectItem
+                            key={vehicle.vehicle_id}
+                            value={vehicle.vehicle_id}
+                            disabled={vehicle.is_taken}
+                          >
+                            <span className="flex w-full items-center justify-between gap-3">
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate">{vehicle.vehicle_name}</span>
+                                {vehicle.is_taken && (
+                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                    {vehicleAvailabilityDetail(vehicle)}
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${vehicleAvailabilityBadgeClass(availabilityStatus)}`}
+                              >
+                                {vehicleAvailabilityStatusLabel(availabilityStatus)}
+                              </span>
                             </span>
-                            <span
-                              className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-                                vehicle.is_taken
-                                  ? "bg-destructive/10 text-destructive"
-                                  : "bg-accent/15 text-accent"
-                              }`}
-                            >
-                              {vehicle.is_taken ? "Taken" : "Available"}
-                            </span>
-                          </span>
-                        </SelectItem>
-                      ))}
+                          </SelectItem>
+                        );
+                      })}
                       {vehicleOptions.length > 0 && <SelectSeparator />}
                       <SelectItem value={HIRE_VEHICLE_SELECT_VALUE}>{CAR_HIRE_NAME}</SelectItem>
                       <SelectItem value={ONLINE_RIDE_SELECT_VALUE}>{ONLINE_RIDE_NAME}</SelectItem>
@@ -875,30 +894,31 @@ export function RequestForm({
                         ? "Company vehicle list is not ready. Use car hire or online ride booking."
                         : noCompanyVehicles
                           ? "No company vehicles are available. Use car hire or online ride booking."
-                        : allCompanyVehiclesTaken
-                          ? "All company vehicles are taken for this period."
-                          : "Choose a company vehicle, car hire, or online ride booking."}
+                          : allCompanyVehiclesUnavailable
+                            ? "All company vehicles are taken or on hold for this period."
+                            : "Choose a company vehicle, car hire, or online ride booking."}
                     </p>
                   )}
-                  {vehiclesReady && takenVehicleOptions.length > 0 && (
+                  {vehiclesReady && unavailableVehicleOptions.length > 0 && (
                     <div className="space-y-1 rounded-md border border-dashed bg-muted/20 p-3 text-xs">
-                      <div className="font-semibold text-foreground">Taken vehicle dates</div>
-                      {takenVehicleOptions.map((vehicle) => (
+                      <div className="font-semibold text-foreground">Unavailable vehicle dates</div>
+                      {unavailableVehicleOptions.map((vehicle) => (
                         <div
                           key={vehicle.vehicle_id}
                           className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                         >
                           <span className="font-medium">{vehicle.vehicle_name}</span>
                           <span className="text-muted-foreground sm:text-right">
-                            {vehicleTakenDetail(vehicle)}
+                            {vehicleAvailabilityStatusLabel(vehicleAvailabilityStatus(vehicle))}:{" "}
+                            {vehicleAvailabilityDetail(vehicle)}
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
-                  {selectedCompanyVehicleIsTaken && (
+                  {selectedCompanyVehicleIsUnavailable && (
                     <p className="text-xs font-medium text-destructive">
-                      Selected vehicle is already taken for this period.
+                      Selected vehicle is already taken or on hold for this period.
                     </p>
                   )}
                 </div>

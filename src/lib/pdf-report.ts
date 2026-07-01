@@ -254,11 +254,19 @@ export function downloadVisitReport(request: VisitReportRequest) {
 }
 
 export function downloadMonthlyVisitReport(month: string, requests: VisitReportRequest[]) {
-  const totalCost = requests.reduce((sum, request) => sum + Number(request.total_cost), 0);
-  const totalKm = requests.reduce((sum, request) => sum + Number(request.total_km), 0);
-  const approved = requests.filter((request) => request.status === "approved").length;
-  const rejected = requests.filter((request) => request.status === "rejected").length;
-  const pending = requests.filter((request) => request.status === "pending").length;
+  const approvedRequests = requests.filter((request) => request.status === "approved");
+  const pendingRequests = requests.filter((request) => request.status === "pending");
+  const rejectedRequests = requests.filter((request) => request.status === "rejected");
+  const totalCost = approvedRequests.reduce((sum, request) => sum + Number(request.total_cost), 0);
+  const totalKm = approvedRequests.reduce((sum, request) => sum + Number(request.total_km), 0);
+  const pendingEstimate = pendingRequests.reduce(
+    (sum, request) => sum + Number(request.total_cost),
+    0,
+  );
+  const rejectedEstimate = rejectedRequests.reduce(
+    (sum, request) => sum + Number(request.total_cost),
+    0,
+  );
   const monthLabel = new Date(`${month}-01T00:00:00`).toLocaleDateString("en-KE", {
     year: "numeric",
     month: "long",
@@ -270,16 +278,17 @@ export function downloadMonthlyVisitReport(month: string, requests: VisitReportR
     { text: `Monthly Visit Report - ${monthLabel}`, size: 14, bold: true, gap: 14 },
     { text: `Generated: ${formatDate(new Date())}`, size: 9, gap: 12 },
     { text: "Executive Summary", size: 13, bold: true, gap: 6 },
-    { text: `Total visits: ${requests.length}` },
-    { text: `Approved: ${approved}` },
-    { text: `Pending: ${pending}` },
-    { text: `Rejected: ${rejected}` },
-    { text: `Total kilometres: ${totalKm.toLocaleString("en-KE")} KM` },
-    { text: `Total expenditure: ${money(totalCost)}`, size: 12, bold: true, gap: 10 },
-    { text: "Visit Register", size: 13, bold: true, gap: 6 },
+    { text: `Approved visits: ${approvedRequests.length}` },
+    { text: `Pending requests: ${pendingRequests.length}` },
+    { text: `Rejected requests: ${rejectedRequests.length}` },
+    { text: `Approved kilometres: ${totalKm.toLocaleString("en-KE")} KM` },
+    { text: `Approved expenditure: ${money(totalCost)}`, size: 12, bold: true },
+    { text: `Pending estimate: ${money(pendingEstimate)}` },
+    { text: `Rejected estimate: ${money(rejectedEstimate)}`, gap: 10 },
+    { text: "Approved Visit Register", size: 13, bold: true, gap: 6 },
   ];
 
-  requests.forEach((request, index) => {
+  approvedRequests.forEach((request, index) => {
     lines.push({
       text: `${index + 1}. ${request.requester_name} - ${formatDate(request.start_date)} to ${formatDate(request.end_date)} - ${request.status} - ${money(request.total_cost)}`,
       bold: true,

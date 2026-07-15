@@ -31,9 +31,9 @@ Set these in Vercel Project Settings -> Environment Variables:
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
-Set both `APP_BASE_URL` and `VITE_APP_BASE_URL` to `https://site-trekker.vercel.app`.
+Set both `APP_BASE_URL` and `VITE_APP_BASE_URL` to `https://site-visit.pleng.net`.
 
-`APP_BASE_URL` is used by server-side admin invites. `VITE_APP_BASE_URL` is used by the browser registration flow. If either value is missing, the app falls back to `https://site-trekker.vercel.app` for invite and signup verification redirects.
+`APP_BASE_URL` is used by server-side admin invites. `VITE_APP_BASE_URL` is used by the browser registration flow. If either value is missing, the app falls back to `https://site-visit.pleng.net` for invite and signup verification redirects.
 
 If you add or change environment variables after a deployment, redeploy the app. Make sure the variable is added to the same environment that serves the URL you are testing: Production for the live production URL, Preview for preview deployments.
 
@@ -55,8 +55,8 @@ Set `WHATSAPP_GRAPH_API_VERSION` to a currently supported Meta Graph API version
 
 For self-hosted Supabase, Auth settings are configured in the Supabase Docker `.env`, not in a hosted Supabase dashboard. Use:
 
-- `SITE_URL=https://site-trekker.vercel.app`
-- `ADDITIONAL_REDIRECT_URLS=https://site-trekker.vercel.app/dashboard,https://site-trekker.vercel.app/login,https://site-trekker.vercel.app/register`
+- `SITE_URL=https://site-visit.pleng.net`
+- `ADDITIONAL_REDIRECT_URLS=https://site-visit.pleng.net/dashboard,https://site-visit.pleng.net/login,https://site-visit.pleng.net/register,https://site-visit.pleng.net/set-password`
 - `SMTP_ADMIN_EMAIL=pleng@pleng.net`
 - `SMTP_SENDER_NAME=Pleng Limited`
 
@@ -64,8 +64,8 @@ See `infra/self-hosted-supabase/site-trekker.supabase.env.example`.
 
 For hosted Supabase projects, configure the equivalent values in Supabase Dashboard -> Authentication:
 
-- Set Site URL to your Vercel app URL.
-- Add your Vercel callback paths to Redirect URLs, including `https://site-trekker.vercel.app/dashboard`.
+- Set Site URL to your production app URL: `https://site-visit.pleng.net`.
+- Add your production callback paths to Redirect URLs, including `https://site-visit.pleng.net/dashboard` and `https://site-visit.pleng.net/set-password`.
 - Remove old Lovable URLs from the allow list if this app should no longer route users there.
 
 For hosted Supabase SMTP Settings, enable custom SMTP and use `pleng@pleng.net` as the sender address. The app controls the invite and verification redirect targets, but Supabase controls the sender address and email template branding.

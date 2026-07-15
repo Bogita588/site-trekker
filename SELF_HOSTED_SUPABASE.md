@@ -12,7 +12,7 @@ Official references:
 
 ## Target Architecture
 
-- Site Trekker app remains deployed at `https://site-trekker.vercel.app`.
+- Site Trekker app remains deployed at `https://site-visit.pleng.net`.
 - Self-hosted Supabase runs on your own VPS/server.
 - Recommended Supabase public URL: `https://supabase.pleng.net`.
 - Supabase Auth sends invite and verification emails through SMTP as `pleng@pleng.net`.
@@ -80,8 +80,8 @@ Use real SMTP values from the provider for `pleng@pleng.net`.
 Key Auth/email values:
 
 ```dotenv
-SITE_URL=https://site-trekker.vercel.app
-ADDITIONAL_REDIRECT_URLS=https://site-trekker.vercel.app/dashboard,https://site-trekker.vercel.app/login,https://site-trekker.vercel.app/register
+SITE_URL=https://site-visit.pleng.net
+ADDITIONAL_REDIRECT_URLS=https://site-visit.pleng.net/dashboard,https://site-visit.pleng.net/login,https://site-visit.pleng.net/register,https://site-visit.pleng.net/set-password
 ENABLE_EMAIL_SIGNUP=true
 ENABLE_EMAIL_AUTOCONFIRM=false
 SMTP_ADMIN_EMAIL=pleng@pleng.net
@@ -154,8 +154,8 @@ Do not cut production over until at least one admin can sign in on the self-host
 - HTTPS is working for `https://supabase.pleng.net`.
 - Supabase Studio is protected with a strong dashboard password.
 - SMTP sends from `pleng@pleng.net`.
-- `SITE_URL` is `https://site-trekker.vercel.app`.
-- `ADDITIONAL_REDIRECT_URLS` includes `https://site-trekker.vercel.app/dashboard`.
+- `SITE_URL` is `https://site-visit.pleng.net`.
+- `ADDITIONAL_REDIRECT_URLS` includes `https://site-visit.pleng.net/dashboard` and `https://site-visit.pleng.net/set-password`.
 - Site Trekker app env vars point to self-hosted Supabase.
 - Migrations have been applied on the self-hosted database.
 - At least one admin user exists.

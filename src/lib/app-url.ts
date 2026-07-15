@@ -1,4 +1,4 @@
-export const SITE_TREKKER_APP_BASE_URL = "https://site-trekker.vercel.app";
+export const SITE_TREKKER_APP_BASE_URL = "https://site-visit.pleng.net";
 
 export function normalizeAppBaseUrl(url: string) {
   const trimmed = url.trim().replace(/\/+$/, "");

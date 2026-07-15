@@ -154,6 +154,7 @@ function RequestDetails() {
     })),
     totalKm: Number(r.total_km),
     members: data.team.map((m) => ({
+      memberUserId: m.member_user_id,
       member_name: m.member_name,
       department: m.department ?? "",
     })),

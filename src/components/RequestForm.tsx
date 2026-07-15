@@ -30,7 +30,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { isMissingVehicleSchemaError } from "@/lib/supabase-errors";
+import {
+  isMissingMemberAvailabilitySchemaError,
+  isMissingVehicleSchemaError,
+} from "@/lib/supabase-errors";
 import {
   Plus,
   Trash2,
@@ -54,6 +57,7 @@ export interface ProjectInput {
 }
 
 export interface MemberInput {
+  memberUserId?: string | null;
   member_name: string;
   department: string;
 }
@@ -110,6 +114,9 @@ type FuelType = "diesel" | "petrol";
 type VehicleAvailabilityStatus = "available" | "on_hold" | "taken";
 type VehicleAvailabilityRow =
   Database["public"]["Functions"]["vehicle_availability"]["Returns"][number];
+type MemberAvailabilityStatus = "available" | "on_hold" | "taken";
+type MemberAvailabilityRow =
+  Database["public"]["Functions"]["member_availability"]["Returns"][number];
 type SiteVisitRequestInsert = TablesInsert<"site_visit_requests">;
 type SiteVisitRequestUpdate = TablesUpdate<"site_visit_requests">;
 type SiteVisitRequestCommonPayload = SiteVisitRequestUpdate &
@@ -121,6 +128,10 @@ type VehicleAvailabilityResult = {
   rows: VehicleAvailabilityRow[];
   schemaReady: boolean;
 };
+type MemberAvailabilityResult = {
+  rows: MemberAvailabilityRow[];
+  schemaReady: boolean;
+};
 
 const EMPTY_PROJECT: ProjectInput = {
   project_name: "",
@@ -130,7 +141,7 @@ const EMPTY_PROJECT: ProjectInput = {
   estimated_time_hours: "",
 };
 
-const EMPTY_MEMBER: MemberInput = { member_name: "", department: "" };
+const EMPTY_MEMBER: MemberInput = { memberUserId: null, member_name: "", department: "" };
 
 interface PersistedRequestFormData {
   step: number;
@@ -204,6 +215,40 @@ function vehicleOverlapPeriod(vehicle: VehicleAvailabilityRow) {
 function vehicleAvailabilityDetail(vehicle: VehicleAvailabilityRow) {
   const details = [vehicleOverlapPeriod(vehicle)];
   const status = vehicleOverlapStatusLabel(vehicle.taken_status);
+
+  if (status) details.push(status);
+
+  return details.join(" · ");
+}
+
+function memberAvailabilityStatus(member: MemberAvailabilityRow): MemberAvailabilityStatus {
+  if (!member.is_taken) return "available";
+  return member.taken_status === "pending" ? "on_hold" : "taken";
+}
+
+function memberAvailabilityStatusLabel(status: MemberAvailabilityStatus) {
+  if (status === "taken") return "Taken";
+  if (status === "on_hold") return "On hold";
+  return "Available";
+}
+
+function memberAvailabilityBadgeClass(status: MemberAvailabilityStatus) {
+  if (status === "taken") return "bg-destructive/10 text-destructive";
+  if (status === "on_hold") return "bg-warning/15 text-warning";
+  return "bg-accent/15 text-accent";
+}
+
+function memberOverlapPeriod(member: MemberAvailabilityRow) {
+  if (!member.taken_start_date || !member.taken_end_date) {
+    return "Assigned for overlapping dates";
+  }
+
+  return `${formatDate(member.taken_start_date)} to ${formatDate(member.taken_end_date)}`;
+}
+
+function memberAvailabilityDetail(member: MemberAvailabilityRow) {
+  const details = [memberOverlapPeriod(member)];
+  const status = vehicleOverlapStatusLabel(member.taken_status);
 
   if (status) details.push(status);
 
@@ -445,7 +490,10 @@ export function RequestForm({
     enabled: dateRangeIsValid,
   });
 
-  const vehicleOptions = vehicleAvailability?.rows ?? [];
+  const vehicleOptions = useMemo(
+    () => vehicleAvailability?.rows ?? [],
+    [vehicleAvailability?.rows],
+  );
   const vehicleSchemaReady = vehicleAvailability?.schemaReady ?? true;
   const vehiclesReady = dateRangeIsValid && !vehiclesLoading;
   const unavailableVehicleOptions = vehicleOptions.filter((vehicle) => vehicle.is_taken);
@@ -460,6 +508,38 @@ export function RequestForm({
   const hireVehicleCostNumber = Number(hireVehicleCost);
   const hireVehicleCostValue =
     hireVehicleCost === "" || !Number.isFinite(hireVehicleCostNumber) ? 0 : hireVehicleCostNumber;
+
+  const { data: memberAvailability, isLoading: membersLoading } = useQuery({
+    queryKey: ["member-availability", startDate, endDate, mode === "edit" ? requestId : null],
+    queryFn: async (): Promise<MemberAvailabilityResult> => {
+      const { data, error } = await supabase.rpc("member_availability", {
+        _start_date: startDate,
+        _end_date: endDate,
+        _exclude_request_id: mode === "edit" ? (requestId ?? null) : null,
+      });
+      if (isMissingMemberAvailabilitySchemaError(error)) {
+        return { rows: [], schemaReady: false };
+      }
+      if (error) throw error;
+      return { rows: data ?? [], schemaReady: true };
+    },
+    enabled: dateRangeIsValid,
+  });
+
+  const memberOptions = useMemo(() => memberAvailability?.rows ?? [], [memberAvailability?.rows]);
+  const memberSchemaReady = memberAvailability?.schemaReady ?? true;
+  const membersReady = dateRangeIsValid && !membersLoading;
+  const unavailableMemberOptions = memberOptions.filter((member) => member.is_taken);
+  const selectedMemberIds = members
+    .map((member) => member.memberUserId)
+    .filter((memberUserId): memberUserId is string => Boolean(memberUserId));
+  const duplicateSelectedMemberIds = selectedMemberIds.filter(
+    (memberUserId, index) => selectedMemberIds.indexOf(memberUserId) !== index,
+  );
+  const selectedUnavailableMember = members.find((member) => {
+    if (!member.memberUserId) return false;
+    return memberOptions.find((option) => option.member_user_id === member.memberUserId)?.is_taken;
+  });
 
   useEffect(() => {
     if (!vehiclesReady) return;
@@ -499,6 +579,42 @@ export function RequestForm({
     vehicleOptions,
     vehiclesReady,
   ]);
+
+  useEffect(() => {
+    if (!membersReady || !memberSchemaReady || memberOptions.length === 0) return;
+
+    setMembers((currentMembers) => {
+      let changed = false;
+      const nextMembers = currentMembers.map((member) => {
+        const matchedMember = member.memberUserId
+          ? memberOptions.find((option) => option.member_user_id === member.memberUserId)
+          : memberOptions.find(
+              (option) =>
+                option.member_name.toLowerCase() === member.member_name.trim().toLowerCase() ||
+                (option.member_email ?? "").toLowerCase() ===
+                  member.member_name.trim().toLowerCase(),
+            );
+
+        if (!matchedMember) return member;
+
+        if (
+          member.memberUserId === matchedMember.member_user_id &&
+          member.member_name === matchedMember.member_name
+        ) {
+          return member;
+        }
+
+        changed = true;
+        return {
+          ...member,
+          memberUserId: matchedMember.member_user_id,
+          member_name: matchedMember.member_name,
+        };
+      });
+
+      return changed ? nextMembers : currentMembers;
+    });
+  }, [memberOptions, memberSchemaReady, membersReady]);
 
   const totalKmValue = Number(totalKm);
   const totalKmNumber = Number.isFinite(totalKmValue) ? totalKmValue : 0;
@@ -566,8 +682,21 @@ export function RequestForm({
       }
     }
     if (s === 2) {
+      if (!dateRangeIsValid) return "Select valid start and end dates before adding team members";
+      if (!membersReady) return "Member availability is still loading";
+      if (!memberSchemaReady)
+        return "Member calendar is not ready. Apply the latest database migration.";
       if (members.filter((m) => m.member_name.trim()).length === 0) {
         return "Add at least one team member";
+      }
+      if (members.some((m) => !m.memberUserId)) {
+        return "Select each team member from the dropdown";
+      }
+      if (duplicateSelectedMemberIds.length > 0) {
+        return "The same team member cannot be selected twice";
+      }
+      if (selectedUnavailableMember) {
+        return `${selectedUnavailableMember.member_name} is already taken or on hold for this period`;
       }
     }
     if (s === 3) {
@@ -622,6 +751,23 @@ export function RequestForm({
     setHireVehicleCost("");
   };
 
+  const handleMemberSelect = (index: number, value: string) => {
+    const selectedMember = memberOptions.find((option) => option.member_user_id === value);
+    if (!selectedMember || selectedMember.is_taken) return;
+
+    setMembers(
+      members.map((member, memberIndex) =>
+        memberIndex === index
+          ? {
+              ...member,
+              memberUserId: selectedMember.member_user_id,
+              member_name: selectedMember.member_name,
+            }
+          : member,
+      ),
+    );
+  };
+
   const vehicleSelectValue =
     vehicleChoice === "hire"
       ? HIRE_VEHICLE_SELECT_VALUE
@@ -633,6 +779,11 @@ export function RequestForm({
     : vehiclesLoading
       ? "Checking availability..."
       : "Select vehicle";
+  const memberSelectPlaceholder = !dateRangeIsValid
+    ? "Select dates first"
+    : membersLoading
+      ? "Checking availability..."
+      : "Select member";
 
   const save = async () => {
     setSubmitting(true);
@@ -737,6 +888,7 @@ export function RequestForm({
       supabase.from("site_visit_team_members").insert(
         validMembers.map((m) => ({
           request_id: savedRequestId,
+          member_user_id: m.memberUserId ?? null,
           member_name: m.member_name.trim(),
           department: m.department.trim() || null,
         })),
@@ -1062,12 +1214,57 @@ export function RequestForm({
                     )}
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 md:col-span-2">
                       <Label>Name</Label>
-                      <Input
-                        value={m.member_name}
-                        onChange={(e) => updateMember(i, { member_name: e.target.value })}
-                      />
+                      <Select
+                        value={m.memberUserId ?? undefined}
+                        onValueChange={(value) => handleMemberSelect(i, value)}
+                        disabled={!dateRangeIsValid || membersLoading || !memberSchemaReady}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={memberSelectPlaceholder} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {memberOptions.map((member) => {
+                            const availabilityStatus = memberAvailabilityStatus(member);
+                            const alreadySelected =
+                              selectedMemberIds.includes(member.member_user_id) &&
+                              m.memberUserId !== member.member_user_id;
+
+                            return (
+                              <SelectItem
+                                key={member.member_user_id}
+                                value={member.member_user_id}
+                                disabled={member.is_taken || alreadySelected}
+                              >
+                                <span className="flex w-full items-center justify-between gap-3">
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate">{member.member_name}</span>
+                                    <span className="block truncate text-[11px] text-muted-foreground">
+                                      {member.is_taken
+                                        ? memberAvailabilityDetail(member)
+                                        : alreadySelected
+                                          ? "Already selected on this request"
+                                          : member.member_email}
+                                    </span>
+                                  </span>
+                                  <span
+                                    className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+                                      alreadySelected
+                                        ? "bg-muted text-muted-foreground"
+                                        : memberAvailabilityBadgeClass(availabilityStatus)
+                                    }`}
+                                  >
+                                    {alreadySelected
+                                      ? "Selected"
+                                      : memberAvailabilityStatusLabel(availabilityStatus)}
+                                  </span>
+                                </span>
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label>Department (optional)</Label>
@@ -1079,6 +1276,38 @@ export function RequestForm({
                   </div>
                 </div>
               ))}
+              {dateRangeIsValid && membersReady && (
+                <p className="text-xs text-muted-foreground">
+                  {!memberSchemaReady
+                    ? "Member calendar is not ready. Apply the latest database migration."
+                    : memberOptions.length === 0
+                      ? "No user profiles are available for team selection."
+                      : "Choose available members for the selected visit period."}
+                </p>
+              )}
+              {membersReady && unavailableMemberOptions.length > 0 && (
+                <div className="space-y-1 rounded-md border border-dashed bg-muted/20 p-3 text-xs">
+                  <div className="font-semibold text-foreground">Unavailable member dates</div>
+                  {unavailableMemberOptions.map((member) => (
+                    <div
+                      key={member.member_user_id}
+                      className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    >
+                      <span className="font-medium">{member.member_name}</span>
+                      <span className="text-muted-foreground sm:text-right">
+                        {memberAvailabilityStatusLabel(memberAvailabilityStatus(member))}:{" "}
+                        {memberAvailabilityDetail(member)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {selectedUnavailableMember && (
+                <p className="text-xs font-medium text-destructive">
+                  {selectedUnavailableMember.member_name} is already taken or on hold for this
+                  period.
+                </p>
+              )}
               <Button
                 type="button"
                 variant="outline"

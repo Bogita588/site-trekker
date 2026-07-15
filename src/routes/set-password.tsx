@@ -2,11 +2,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PlengLogo } from "@/components/PlengLogo";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/set-password")({
   head: () => ({ meta: [{ title: "Set your password | Pleng Limited" }] }),
@@ -75,17 +75,15 @@ function SetPasswordPage() {
             ) : !hasSession ? (
               <div className="space-y-3">
                 <p className="text-sm text-destructive">
-                  Your invite link is invalid or has expired. Ask an admin to resend the
-                  invitation.
+                  Your invite link is invalid or has expired. Ask an admin to resend the invitation.
                 </p>
               </div>
             ) : (
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="password">New password</Label>
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -94,9 +92,8 @@ function SetPasswordPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="confirm">Confirm password</Label>
-                  <Input
+                  <PasswordInput
                     id="confirm"
-                    type="password"
                     required
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}

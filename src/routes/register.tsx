@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { toast } from "sonner";
 import { PlengLogo } from "@/components/PlengLogo";
 import { getAppRedirectUrl } from "@/lib/app-url";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/register")({
   head: () => ({ meta: [{ title: "Register | Pleng Limited" }] }),
@@ -108,9 +109,8 @@ function RegisterPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

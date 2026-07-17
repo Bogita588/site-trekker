@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatKES, formatDate } from "@/lib/format";
+import { applicationWindowDetail, isApplicationWindowOpen } from "@/lib/application-window";
 import { useAuth } from "@/hooks/useAuth";
 import {
   FileText,
@@ -19,6 +20,7 @@ import {
   FilePlus,
   ReceiptText,
   Users,
+  CalendarClock,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -81,8 +83,17 @@ function Dashboard() {
       return data ?? [];
     },
   });
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("settings").select("*").limit(1).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
 
   const requests = data ?? [];
+  const applicationsOpen = isApplicationWindowOpen(settings);
   const approvedRequests = requests.filter((r) => r.status === "approved");
   const rejectedRequests = requests.filter((r) => r.status === "rejected");
   const pendingRequests = requests.filter((r) => r.status === "pending");
@@ -135,6 +146,28 @@ function Dashboard() {
             <FilePlus className="h-4 w-4 mr-2" /> New Request
           </Link>
         </Button>
+      </div>
+
+      <div
+        className={`flex items-start gap-3 rounded-md border px-4 py-3 text-sm ${
+          applicationsOpen
+            ? "border-accent/35 bg-accent/10 text-foreground"
+            : "border-warning/35 bg-warning/10 text-foreground"
+        }`}
+      >
+        <CalendarClock
+          className={`mt-0.5 h-4 w-4 shrink-0 ${applicationsOpen ? "text-accent" : "text-warning"}`}
+        />
+        <div>
+          <div className="font-semibold">
+            {applicationsOpen
+              ? "Site visit applications are open"
+              : "Site visit applications are closed"}
+          </div>
+          <div className="mt-0.5 text-foreground/70">
+            {applicationWindowDetail(settings, applicationsOpen)}
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

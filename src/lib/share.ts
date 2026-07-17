@@ -20,7 +20,9 @@ export interface ShareRequest {
   total_cost: number;
   projects: {
     project_name: string;
+    region?: string | null;
     county: string | null;
+    stage?: string | null;
     estimated_time_hours?: number | string | null;
   }[];
   team: { member_name: string; department: string | null }[];
@@ -41,10 +43,9 @@ export function buildMessage(r: ShareRequest, approvalUrl: string): string {
   lines.push("*Projects:*");
   r.projects.forEach((p) => {
     const estimatedTime = Number(p.estimated_time_hours ?? 0);
+    const location = [p.region, p.county, p.stage].filter(Boolean).join(" / ") || "—";
     lines.push(
-      `• ${p.project_name} (${p.county ?? "—"})${
-        estimatedTime > 0 ? ` — ${estimatedTime} hr` : ""
-      }`,
+      `• ${p.project_name} (${location})${estimatedTime > 0 ? ` — ${estimatedTime} hr` : ""}`,
     );
   });
   lines.push("");

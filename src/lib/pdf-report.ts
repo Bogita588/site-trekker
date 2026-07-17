@@ -2,7 +2,9 @@ import { formatDate } from "@/lib/format";
 
 export interface ReportProject {
   project_name: string;
+  region?: string | null;
   county: string | null;
+  stage?: string | null;
   description?: string | null;
   visit_date?: string | null;
   estimated_time_hours?: number | string | null;
@@ -187,7 +189,7 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
 
   request.projects.forEach((project, index) => {
     lines.push({
-      text: `${index + 1}. ${project.project_name} (${project.county || "No county"})`,
+      text: `${index + 1}. ${project.project_name} (${[project.region, project.county, project.stage].filter(Boolean).join(" / ") || "No location"})`,
       bold: true,
     });
     if (project.visit_date) lines.push({ text: `Visit date: ${formatDate(project.visit_date)}` });

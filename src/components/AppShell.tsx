@@ -13,6 +13,7 @@ import {
   Bell,
   CheckCheck,
   Users as UsersIcon,
+  GitMerge,
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -220,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/requests/new", icon: FilePlus, label: "New" },
     { to: "/requests", icon: ListChecks, label: "Requests" },
     ...(isAdmin ? [{ to: "/all-requests", icon: Inbox, label: "Approvals" }] : []),
+    ...(isAdmin ? [{ to: "/site-visit-applications", icon: GitMerge, label: "Planning" }] : []),
     { to: "/reports", icon: BarChart3, label: "Reports" },
     ...(isAdmin ? [{ to: "/users", icon: UsersIcon, label: "Users" }] : []),
     ...(isAdmin ? [{ to: "/settings", icon: Settings, label: "Settings" }] : []),

@@ -122,6 +122,10 @@ export type Database = {
           id: string;
           lunch_rate: number;
           petrol_rate: number;
+          site_visit_application_closes_on: string | null;
+          site_visit_application_opens_on: string | null;
+          site_visit_application_target_month: string | null;
+          site_visit_applications_open: boolean;
           updated_at: string;
         };
         Insert: {
@@ -133,6 +137,10 @@ export type Database = {
           id?: string;
           lunch_rate?: number;
           petrol_rate?: number;
+          site_visit_application_closes_on?: string | null;
+          site_visit_application_opens_on?: string | null;
+          site_visit_application_target_month?: string | null;
+          site_visit_applications_open?: boolean;
           updated_at?: string;
         };
         Update: {
@@ -144,6 +152,10 @@ export type Database = {
           id?: string;
           lunch_rate?: number;
           petrol_rate?: number;
+          site_visit_application_closes_on?: string | null;
+          site_visit_application_opens_on?: string | null;
+          site_visit_application_target_month?: string | null;
+          site_visit_applications_open?: boolean;
           updated_at?: string;
         };
         Relationships: [];
@@ -184,7 +196,9 @@ export type Database = {
           estimated_time_hours: number;
           id: string;
           project_name: string;
+          region: string | null;
           request_id: string;
+          stage: string | null;
           visit_date: string | null;
         };
         Insert: {
@@ -195,7 +209,9 @@ export type Database = {
           estimated_time_hours?: number;
           id?: string;
           project_name: string;
+          region?: string | null;
           request_id: string;
+          stage?: string | null;
           visit_date?: string | null;
         };
         Update: {
@@ -206,7 +222,9 @@ export type Database = {
           estimated_time_hours?: number;
           id?: string;
           project_name?: string;
+          region?: string | null;
           request_id?: string;
+          stage?: string | null;
           visit_date?: string | null;
         };
         Relationships: [
@@ -241,6 +259,12 @@ export type Database = {
           lunch_cost: number;
           lunch_rate: number;
           lunch_servings: number;
+          optimized_at: string | null;
+          optimized_by: string | null;
+          planned_visit_date: string | null;
+          planning_group_key: string | null;
+          planning_notes: string | null;
+          planning_status: string;
           published_at: string | null;
           rejected_at: string | null;
           request_date: string;
@@ -276,6 +300,12 @@ export type Database = {
           lunch_cost?: number;
           lunch_rate?: number;
           lunch_servings?: number;
+          optimized_at?: string | null;
+          optimized_by?: string | null;
+          planned_visit_date?: string | null;
+          planning_group_key?: string | null;
+          planning_notes?: string | null;
+          planning_status?: string;
           published_at?: string | null;
           rejected_at?: string | null;
           request_date?: string;
@@ -311,6 +341,12 @@ export type Database = {
           lunch_cost?: number;
           lunch_rate?: number;
           lunch_servings?: number;
+          optimized_at?: string | null;
+          optimized_by?: string | null;
+          planned_visit_date?: string | null;
+          planning_group_key?: string | null;
+          planning_notes?: string | null;
+          planning_status?: string;
           published_at?: string | null;
           rejected_at?: string | null;
           request_date?: string;
@@ -406,6 +442,7 @@ export type Database = {
       };
       is_admin: { Args: { _user_id: string }; Returns: boolean };
       is_approver_or_admin: { Args: { _user_id: string }; Returns: boolean };
+      site_visit_applications_are_open: { Args: never; Returns: boolean };
       member_availability: {
         Args: {
           _end_date: string;

@@ -15,6 +15,10 @@ import { formatKES, formatDate } from "@/lib/format";
 import { buildMessage, whatsappLink, mailtoLink } from "@/lib/share";
 import { downloadVisitReport, type VisitReportRequest } from "@/lib/pdf-report";
 import { notifyAdminsOfPublishedRequest } from "@/lib/api/whatsapp.functions";
+import {
+  applicationWindowDetail as getApplicationWindowDetail,
+  isApplicationWindowOpen,
+} from "@/lib/application-window";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -91,6 +95,14 @@ function RequestDetails() {
       return { req, projects: projects ?? [], team: team ?? [] };
     },
   });
+  const { data: settings } = useQuery({
+    queryKey: ["settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("settings").select("*").limit(1).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
 
   useEffect(() => {
     if (isLoading || !data?.req || typeof window === "undefined") return;
@@ -125,6 +137,8 @@ function RequestDetails() {
   const isOwner = r.requester_id === user?.id;
   const canEdit = isAdmin || (isOwner && (r.status === "draft" || r.status === "rejected"));
   const canPublish = isOwner && r.status === "draft";
+  const applicationsOpen = isApplicationWindowOpen(settings);
+  const applicationWindowDetail = getApplicationWindowDetail(settings, applicationsOpen);
   const canShare = r.status !== "draft";
   const fuelType = r.fuel_type === "petrol" ? "petrol" : "diesel";
   const isOnlineRideBooking = r.vehicle_choice === "online";
@@ -148,7 +162,9 @@ function RequestDetails() {
     projects: data.projects.map((p) => ({
       project_name: p.project_name,
       description: p.description ?? "",
+      region: p.region ?? "",
       county: p.county ?? "",
+      stage: p.stage ?? "",
       visit_date: p.visit_date ?? "",
       estimated_time_hours: Number(p.estimated_time_hours ?? 0) || "",
     })),
@@ -197,7 +213,9 @@ function RequestDetails() {
     approval_comment: r.approval_comment,
     projects: data.projects.map((p) => ({
       project_name: p.project_name,
+      region: p.region,
       county: p.county,
+      stage: p.stage,
       description: p.description,
       visit_date: p.visit_date,
       estimated_time_hours: p.estimated_time_hours,
@@ -227,7 +245,9 @@ function RequestDetails() {
       total_cost: Number(r.total_cost),
       projects: data.projects.map((p) => ({
         project_name: p.project_name,
+        region: p.region,
         county: p.county,
+        stage: p.stage,
         estimated_time_hours: p.estimated_time_hours,
       })),
       team: data.team.map((m) => ({ member_name: m.member_name, department: m.department })),
@@ -262,6 +282,10 @@ function RequestDetails() {
   };
 
   const handlePublish = async () => {
+    if (!applicationsOpen) {
+      toast.error(applicationWindowDetail);
+      return;
+    }
     setPublishing(true);
     const update: SiteVisitRequestUpdate = {
       status: "pending",
@@ -490,7 +514,8 @@ function RequestDetails() {
             <div key={p.id} className="rounded-md border bg-muted/25 p-3">
               <div className="font-medium">{p.project_name}</div>
               <div className="text-xs text-muted-foreground mt-1">
-                {p.county || "—"} · {p.visit_date ? formatDate(p.visit_date) : "—"}
+                {[p.region, p.county, p.stage].filter(Boolean).join(" / ") || "—"} ·{" "}
+                {p.visit_date ? formatDate(p.visit_date) : "—"}
                 {Number(p.estimated_time_hours ?? 0) > 0
                   ? ` · ${Number(p.estimated_time_hours)} hr`
                   : ""}
@@ -531,15 +556,22 @@ function RequestDetails() {
         </CardHeader>
         <CardContent className="space-y-3">
           {canPublish && (
-            <Button
-              type="button"
-              onClick={handlePublish}
-              disabled={publishing}
-              className="w-full sm:w-auto"
-            >
-              <Send className="h-4 w-4 mr-2" />
-              {publishing ? "Publishing..." : "Publish to admins"}
-            </Button>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                onClick={handlePublish}
+                disabled={publishing || !applicationsOpen}
+                className="w-full sm:w-auto"
+              >
+                <Send className="h-4 w-4 mr-2" />
+                {publishing ? "Publishing..." : "Publish to admins"}
+              </Button>
+              {!applicationsOpen && (
+                <div className="rounded-md border border-warning/35 bg-warning/10 p-3 text-sm text-muted-foreground">
+                  {applicationWindowDetail}
+                </div>
+              )}
+            </div>
           )}
           {canShare ? (
             <div className="grid gap-2 sm:flex sm:flex-wrap">

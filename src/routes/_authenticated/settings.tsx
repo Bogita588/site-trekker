@@ -7,8 +7,19 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { BadgeCheck, Banknote, Car, KeyRound, Plus, Power, Save, ShieldCheck } from "lucide-react";
+import {
+  BadgeCheck,
+  Banknote,
+  CalendarClock,
+  Car,
+  KeyRound,
+  Plus,
+  Power,
+  Save,
+  ShieldCheck,
+} from "lucide-react";
 import { isMissingVehicleSchemaError } from "@/lib/supabase-errors";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -66,9 +77,14 @@ function SettingsPage() {
   const [accommodation, setAccommodation] = useState(5000);
   const [breakfast, setBreakfast] = useState(500);
   const [lunch, setLunch] = useState(1000);
+  const [applicationsOpen, setApplicationsOpen] = useState(true);
+  const [applicationOpensOn, setApplicationOpensOn] = useState("");
+  const [applicationClosesOn, setApplicationClosesOn] = useState("");
+  const [applicationTargetMonth, setApplicationTargetMonth] = useState("");
   const [adminRegistrationCode, setAdminRegistrationCode] = useState("");
   const [newVehicleName, setNewVehicleName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savingApplicationWindow, setSavingApplicationWindow] = useState(false);
   const [savingAdminCode, setSavingAdminCode] = useState(false);
   const [savingVehicle, setSavingVehicle] = useState(false);
   const [updatingVehicleId, setUpdatingVehicleId] = useState<string | null>(null);
@@ -81,6 +97,10 @@ function SettingsPage() {
       setAccommodation(Number(data.accommodation_rate));
       setBreakfast(Number(data.breakfast_rate));
       setLunch(Number(data.lunch_rate));
+      setApplicationsOpen(Boolean(data.site_visit_applications_open));
+      setApplicationOpensOn(data.site_visit_application_opens_on ?? "");
+      setApplicationClosesOn(data.site_visit_application_closes_on ?? "");
+      setApplicationTargetMonth(data.site_visit_application_target_month?.slice(0, 7) ?? "");
     }
   }, [data]);
 
@@ -128,6 +148,33 @@ function SettingsPage() {
       setAdminRegistrationCode("");
       toast.success("Admin registration code updated");
       qc.invalidateQueries({ queryKey: ["admin-registration-code-configured"] });
+    }
+  };
+
+  const saveApplicationWindow = async () => {
+    if (!data) return;
+    if (applicationOpensOn && applicationClosesOn && applicationOpensOn > applicationClosesOn) {
+      toast.error("Opening date cannot be after closing date");
+      return;
+    }
+    setSavingApplicationWindow(true);
+    const { error } = await supabase
+      .from("settings")
+      .update({
+        site_visit_applications_open: applicationsOpen,
+        site_visit_application_opens_on: applicationOpensOn || null,
+        site_visit_application_closes_on: applicationClosesOn || null,
+        site_visit_application_target_month: applicationTargetMonth
+          ? `${applicationTargetMonth}-01`
+          : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    setSavingApplicationWindow(false);
+    if (error) toast.error(error.message);
+    else {
+      toast.success("Application window updated");
+      qc.invalidateQueries({ queryKey: ["settings"] });
     }
   };
 
@@ -269,6 +316,68 @@ function SettingsPage() {
             >
               <KeyRound className="mr-2 h-4 w-4" />
               {savingAdminCode ? "Saving…" : "Save admin code"}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden lg:col-span-2">
+          <CardHeader className="border-b bg-muted/20">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-warning/15 text-warning">
+                <CalendarClock className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle>Site visit application window</CardTitle>
+                <CardDescription>
+                  Controls when members can publish site visit applications.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-md border bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <Label className="text-sm font-semibold">Applications open</Label>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  Closed windows block non-admin publishing.
+                </div>
+              </div>
+              <Switch checked={applicationsOpen} onCheckedChange={setApplicationsOpen} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>Opens on</Label>
+                <Input
+                  type="date"
+                  value={applicationOpensOn}
+                  onChange={(event) => setApplicationOpensOn(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Closes on</Label>
+                <Input
+                  type="date"
+                  value={applicationClosesOn}
+                  onChange={(event) => setApplicationClosesOn(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Target visit month</Label>
+                <Input
+                  type="month"
+                  value={applicationTargetMonth}
+                  onChange={(event) => setApplicationTargetMonth(event.target.value)}
+                />
+              </div>
+            </div>
+            <Button
+              type="button"
+              onClick={saveApplicationWindow}
+              disabled={savingApplicationWindow}
+              className="w-full sm:w-auto"
+            >
+              <Save className="mr-2 h-4 w-4" />
+              {savingApplicationWindow ? "Saving..." : "Save application window"}
             </Button>
           </CardContent>
         </Card>

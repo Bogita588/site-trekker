@@ -47,11 +47,18 @@ import {
   WalletCards,
 } from "lucide-react";
 import { formatKES, formatDate, daysBetween } from "@/lib/format";
+import {
+  applicationWindowDetail as getApplicationWindowDetail,
+  dateOnly,
+  isApplicationWindowOpen,
+} from "@/lib/application-window";
 
 export interface ProjectInput {
   project_name: string;
   description: string;
+  region: string;
   county: string;
+  stage: string;
   visit_date: string;
   estimated_time_hours: number | "";
 }
@@ -136,7 +143,9 @@ type MemberAvailabilityResult = {
 const EMPTY_PROJECT: ProjectInput = {
   project_name: "",
   description: "",
+  region: "",
   county: "",
+  stage: "",
   visit_date: "",
   estimated_time_hours: "",
 };
@@ -167,7 +176,7 @@ interface PersistedRequestFormData {
   overnightDays: number | "";
 }
 
-const REQUEST_FORM_DRAFT_VERSION = 3;
+const REQUEST_FORM_DRAFT_VERSION = 4;
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -280,6 +289,9 @@ export function RequestForm({
       return data;
     },
   });
+  const today = dateOnly(new Date());
+  const applicationsOpen = isApplicationWindowOpen(settings, today);
+  const applicationWindowDetail = getApplicationWindowDetail(settings, applicationsOpen);
 
   const [step, setStep] = useState(0);
   const [requesterName, setRequesterName] = useState(initialData?.requesterName ?? "");
@@ -657,7 +669,7 @@ export function RequestForm({
       if (!vehiclesReady) return "Vehicle availability is still loading";
       if (vehicleChoice === "hire") {
         if (hireVehicleCostValue <= 0) return "Car hire price is required";
-      } else {
+      } else if (vehicleChoice === "company") {
         if (!vehicleId) return "Select an available vehicle";
         if (selectedCompanyVehicleIsUnavailable) {
           return "Selected vehicle is already taken or on hold for this period";
@@ -667,6 +679,9 @@ export function RequestForm({
     if (s === 1) {
       const valid = projects.filter((p) => p.project_name.trim());
       if (valid.length === 0) return "Add at least one project";
+      if (valid.some((p) => !p.region.trim() || !p.county.trim() || !p.stage.trim())) {
+        return "Region, county, and stage are required for each project";
+      }
       if (!onlineRideBooking && totalKmNumber <= 0) {
         return "Enter the total kilometres for all site visits";
       }
@@ -880,7 +895,9 @@ export function RequestForm({
           request_id: savedRequestId,
           project_name: p.project_name.trim(),
           description: p.description.trim() || null,
+          region: p.region.trim() || null,
           county: p.county.trim() || null,
+          stage: p.stage.trim() || null,
           visit_date: p.visit_date || null,
           estimated_time_hours: p.estimated_time_hours === "" ? 0 : Number(p.estimated_time_hours),
         })),
@@ -929,6 +946,19 @@ export function RequestForm({
         <p className="mt-1 text-sm text-muted-foreground">
           Step {step + 1} of {STEPS.length}: {STEPS[step]}
         </p>
+      </div>
+
+      <div
+        className={`rounded-md border px-4 py-3 text-sm ${
+          applicationsOpen
+            ? "border-accent/35 bg-accent/10 text-foreground"
+            : "border-warning/35 bg-warning/10 text-foreground"
+        }`}
+      >
+        <div className="font-semibold">
+          {applicationsOpen ? "Application window open" : "Application window closed"}
+        </div>
+        <div className="mt-0.5 text-foreground/70">{applicationWindowDetail}</div>
       </div>
 
       <Card className="overflow-hidden">
@@ -1114,12 +1144,19 @@ export function RequestForm({
                       </Button>
                     )}
                   </div>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5">
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <div className="space-y-1.5 md:col-span-3">
                       <Label>Project name</Label>
                       <Input
                         value={p.project_name}
                         onChange={(e) => updateProject(i, { project_name: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Region</Label>
+                      <Input
+                        value={p.region}
+                        onChange={(e) => updateProject(i, { region: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -1129,7 +1166,14 @@ export function RequestForm({
                         onChange={(e) => updateProject(i, { county: e.target.value })}
                       />
                     </div>
-                    <div className="space-y-1.5 md:col-span-2">
+                    <div className="space-y-1.5">
+                      <Label>Stage</Label>
+                      <Input
+                        value={p.stage}
+                        onChange={(e) => updateProject(i, { stage: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
                       <Label>Visit date</Label>
                       <Input
                         type="date"
@@ -1465,7 +1509,11 @@ export function RequestForm({
                   .map((p, i) => (
                     <div key={i} className="rounded-md bg-background px-3 py-2 text-sm">
                       <span className="font-medium">{p.project_name}</span>
-                      <span className="text-muted-foreground"> · {p.county || "No county"}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        ·{" "}
+                        {[p.region, p.county, p.stage].filter(Boolean).join(" / ") || "No location"}
+                      </span>
                       {p.estimated_time_hours !== "" && Number(p.estimated_time_hours) > 0 && (
                         <span className="text-muted-foreground">
                           {" "}

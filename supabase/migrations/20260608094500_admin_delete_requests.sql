@@ -1,4 +1,5 @@
 DROP POLICY IF EXISTS "Requester delete own editable requests" ON public.site_visit_requests;
+DROP POLICY IF EXISTS "Requesters delete own editable requests, admins delete all" ON public.site_visit_requests;
 CREATE POLICY "Requesters delete own editable requests, admins delete all"
 ON public.site_visit_requests
 FOR DELETE TO authenticated

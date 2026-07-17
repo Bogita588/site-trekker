@@ -6,6 +6,7 @@ SET published_at = COALESCE(published_at, created_at)
 WHERE status IN ('pending', 'approved', 'rejected');
 
 DROP POLICY IF EXISTS "Requester update own pending, approvers update all" ON public.site_visit_requests;
+DROP POLICY IF EXISTS "Requesters update own editable requests, admins update all" ON public.site_visit_requests;
 CREATE POLICY "Requesters update own editable requests, admins update all"
 ON public.site_visit_requests
 FOR UPDATE TO authenticated

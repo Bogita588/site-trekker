@@ -7,7 +7,11 @@ import tsconfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ mode }) => {
   const publicEnvPrefixes = ["VITE_", "NEXT_PUBLIC_"];
+  const serverEnv = loadEnv(mode, process.cwd(), "");
   const loadedEnv = loadEnv(mode, process.cwd(), publicEnvPrefixes);
+  Object.entries(serverEnv).forEach(([key, value]) => {
+    if (process.env[key] === undefined) process.env[key] = value;
+  });
   const envDefine = Object.fromEntries(
     Object.entries(loadedEnv).map(([key, value]) => [
       `import.meta.env.${key}`,

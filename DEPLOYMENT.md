@@ -11,6 +11,8 @@ For the self-hosted Supabase setup, see [SELF_HOSTED_SUPABASE.md](./SELF_HOSTED_
 - Development command: `npm run dev`
 - Node version: `22.x`
 
+Local development is Docker-backed and should use local Supabase, not the production database. See [LOCAL_DEV.md](./LOCAL_DEV.md).
+
 ## Environment Variables
 
 Set these in Vercel Project Settings -> Environment Variables:

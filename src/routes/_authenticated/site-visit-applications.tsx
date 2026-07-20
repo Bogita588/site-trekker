@@ -35,7 +35,7 @@ type SiteVisitProject = Pick<
 
 type TeamMember = Pick<
   Tables<"site_visit_team_members">,
-  "department" | "id" | "member_name" | "member_user_id"
+  "department" | "external_person_id" | "id" | "member_name" | "member_user_id"
 >;
 
 type ApplicationRow = Tables<"site_visit_requests"> & {
@@ -98,7 +98,7 @@ function SiteVisitApplications() {
           `
           *,
           site_visit_projects(id,project_name,description,region,county,stage,visit_date),
-          site_visit_team_members(id,member_name,member_user_id,department)
+          site_visit_team_members(id,member_name,member_user_id,external_person_id,department)
         `,
         )
         .neq("status", "draft")
@@ -822,7 +822,11 @@ function slug(value: string) {
 }
 
 function memberKey(member: TeamMember) {
-  return member.member_user_id || member.member_name.trim().toLowerCase();
+  return (
+    (member.member_user_id ? `user:${member.member_user_id}` : null) ||
+    (member.external_person_id ? `external:${member.external_person_id}` : null) ||
+    member.member_name.trim().toLowerCase()
+  );
 }
 
 function memberOverlaps(rows: ApplicationRow[]) {

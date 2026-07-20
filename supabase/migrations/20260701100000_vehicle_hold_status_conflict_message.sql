@@ -4,7 +4,7 @@ LANGUAGE PLPGSQL
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
+DECLARE       n
   selected_vehicle_id UUID;
   selected_vehicle_name TEXT;
 BEGIN

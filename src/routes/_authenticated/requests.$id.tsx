@@ -171,6 +171,7 @@ function RequestDetails() {
     totalKm: Number(r.total_km),
     members: data.team.map((m) => ({
       memberUserId: m.member_user_id,
+      externalPersonId: m.external_person_id,
       member_name: m.member_name,
       department: m.department ?? "",
     })),
@@ -279,6 +280,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
+    qc.invalidateQueries({ queryKey: ["member-availability"] });
   };
 
   const handlePublish = async () => {
@@ -305,6 +307,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
+    qc.invalidateQueries({ queryKey: ["member-availability"] });
 
     try {
       const result = await notifyAdmins({ data: { request_id: r.id } });
@@ -345,6 +348,7 @@ function RequestDetails() {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["reports"] });
     qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
+    qc.invalidateQueries({ queryKey: ["member-availability"] });
     navigate({ to: isAdmin ? "/all-requests" : "/requests", replace: true });
   };
 
@@ -370,6 +374,7 @@ function RequestDetails() {
             qc.invalidateQueries({ queryKey: ["dashboard"] });
             qc.invalidateQueries({ queryKey: ["reports"] });
             qc.invalidateQueries({ queryKey: ["vehicle-availability"] });
+            qc.invalidateQueries({ queryKey: ["member-availability"] });
           }}
         />
       </div>

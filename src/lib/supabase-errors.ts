@@ -38,8 +38,11 @@ export function isMissingMemberAvailabilitySchemaError(
     (text.includes("schema cache") &&
       (text.includes("member_availability") ||
         text.includes("member_user_id") ||
+        text.includes("external_person_id") ||
+        text.includes("site_visit_people") ||
         text.includes("notifications"))) ||
     text.includes("could not find the function public.member_availability") ||
+    text.includes("could not find the table 'public.site_visit_people'") ||
     text.includes("could not find the table 'public.notifications'")
   );
 }

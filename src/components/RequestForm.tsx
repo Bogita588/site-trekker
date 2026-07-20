@@ -65,6 +65,7 @@ export interface ProjectInput {
 
 export interface MemberInput {
   memberUserId?: string | null;
+  externalPersonId?: string | null;
   member_name: string;
   department: string;
 }
@@ -150,7 +151,12 @@ const EMPTY_PROJECT: ProjectInput = {
   estimated_time_hours: "",
 };
 
-const EMPTY_MEMBER: MemberInput = { memberUserId: null, member_name: "", department: "" };
+const EMPTY_MEMBER: MemberInput = {
+  memberUserId: null,
+  externalPersonId: null,
+  member_name: "",
+  department: "",
+};
 
 interface PersistedRequestFormData {
   step: number;
@@ -176,7 +182,7 @@ interface PersistedRequestFormData {
   overnightDays: number | "";
 }
 
-const REQUEST_FORM_DRAFT_VERSION = 4;
+const REQUEST_FORM_DRAFT_VERSION = 5;
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -262,6 +268,29 @@ function memberAvailabilityDetail(member: MemberAvailabilityRow) {
   if (status) details.push(status);
 
   return details.join(" · ");
+}
+
+function memberAvailabilityKey(member: MemberAvailabilityRow) {
+  if (member.member_key) return member.member_key;
+  if (member.member_user_id) return `user:${member.member_user_id}`;
+  if (member.external_person_id) return `external:${member.external_person_id}`;
+  return member.member_name.trim().toLowerCase();
+}
+
+function memberInputKey(member: MemberInput) {
+  if (member.memberUserId) return `user:${member.memberUserId}`;
+  if (member.externalPersonId) return `external:${member.externalPersonId}`;
+  return null;
+}
+
+function memberRoleLabel(role: string | null | undefined) {
+  if (role === "driver") return "Driver";
+  if (role === "member") return "Manual member";
+  return "Registered user";
+}
+
+function defaultMemberDepartment(member: MemberAvailabilityRow) {
+  return member.member_department?.trim() || (member.member_role === "driver" ? "Driver" : "");
 }
 
 export function RequestForm({
@@ -542,22 +571,23 @@ export function RequestForm({
   const memberSchemaReady = memberAvailability?.schemaReady ?? true;
   const membersReady = dateRangeIsValid && !membersLoading;
   const unavailableMemberOptions = memberOptions.filter((member) => member.is_taken);
-  const selectedMemberIds = members
-    .map((member) => member.memberUserId)
-    .filter((memberUserId): memberUserId is string => Boolean(memberUserId));
-  const duplicateSelectedMemberIds = selectedMemberIds.filter(
-    (memberUserId, index) => selectedMemberIds.indexOf(memberUserId) !== index,
+  const selectedMemberKeys = members
+    .map(memberInputKey)
+    .filter((memberKey): memberKey is string => Boolean(memberKey));
+  const duplicateSelectedMemberKeys = selectedMemberKeys.filter(
+    (memberKey, index) => selectedMemberKeys.indexOf(memberKey) !== index,
   );
   const manualMemberNames = members
-    .filter((member) => !member.memberUserId)
+    .filter((member) => !memberInputKey(member))
     .map((member) => member.member_name.trim().toLowerCase())
     .filter(Boolean);
   const duplicateManualMemberNames = manualMemberNames.filter(
     (memberName, index) => manualMemberNames.indexOf(memberName) !== index,
   );
   const selectedUnavailableMember = members.find((member) => {
-    if (!member.memberUserId) return false;
-    return memberOptions.find((option) => option.member_user_id === member.memberUserId)?.is_taken;
+    const selectedKey = memberInputKey(member);
+    if (!selectedKey) return false;
+    return memberOptions.find((option) => memberAvailabilityKey(option) === selectedKey)?.is_taken;
   });
 
   useEffect(() => {
@@ -607,17 +637,20 @@ export function RequestForm({
       const nextMembers = currentMembers.map((member) => {
         const matchedMember = member.memberUserId
           ? memberOptions.find((option) => option.member_user_id === member.memberUserId)
-          : memberOptions.find(
-              (option) =>
-                option.member_name.toLowerCase() === member.member_name.trim().toLowerCase() ||
-                (option.member_email ?? "").toLowerCase() ===
-                  member.member_name.trim().toLowerCase(),
-            );
+          : member.externalPersonId
+            ? memberOptions.find((option) => option.external_person_id === member.externalPersonId)
+            : memberOptions.find(
+                (option) =>
+                  option.member_name.toLowerCase() === member.member_name.trim().toLowerCase() ||
+                  (option.member_email ?? "").toLowerCase() ===
+                    member.member_name.trim().toLowerCase(),
+              );
 
         if (!matchedMember) return member;
 
         if (
           member.memberUserId === matchedMember.member_user_id &&
+          member.externalPersonId === matchedMember.external_person_id &&
           member.member_name === matchedMember.member_name
         ) {
           return member;
@@ -627,7 +660,9 @@ export function RequestForm({
         return {
           ...member,
           memberUserId: matchedMember.member_user_id,
+          externalPersonId: matchedMember.external_person_id,
           member_name: matchedMember.member_name,
+          department: member.department || defaultMemberDepartment(matchedMember),
         };
       });
 
@@ -709,7 +744,7 @@ export function RequestForm({
       if (members.filter((m) => m.member_name.trim()).length === 0) {
         return "Add at least one team member";
       }
-      if (duplicateSelectedMemberIds.length > 0) {
+      if (duplicateSelectedMemberKeys.length > 0) {
         return "The same team member cannot be selected twice";
       }
       if (duplicateManualMemberNames.length > 0) {
@@ -772,7 +807,7 @@ export function RequestForm({
   };
 
   const handleMemberSelect = (index: number, value: string) => {
-    const selectedMember = memberOptions.find((option) => option.member_user_id === value);
+    const selectedMember = memberOptions.find((option) => memberAvailabilityKey(option) === value);
     if (!selectedMember || selectedMember.is_taken) return;
 
     setMembers(
@@ -781,7 +816,9 @@ export function RequestForm({
           ? {
               ...member,
               memberUserId: selectedMember.member_user_id,
+              externalPersonId: selectedMember.external_person_id,
               member_name: selectedMember.member_name,
+              department: member.department || defaultMemberDepartment(selectedMember),
             }
           : member,
       ),
@@ -911,6 +948,7 @@ export function RequestForm({
         validMembers.map((m) => ({
           request_id: savedRequestId,
           member_user_id: m.memberUserId ?? null,
+          external_person_id: m.externalPersonId ?? null,
           member_name: m.member_name.trim(),
           department: m.department.trim() || null,
         })),
@@ -1264,9 +1302,9 @@ export function RequestForm({
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>Registered member (optional)</Label>
+                      <Label>Member or driver (optional)</Label>
                       <Select
-                        value={m.memberUserId ?? undefined}
+                        value={memberInputKey(m) ?? undefined}
                         onValueChange={(value) => handleMemberSelect(i, value)}
                         disabled={!dateRangeIsValid || membersLoading || !memberSchemaReady}
                       >
@@ -1276,14 +1314,22 @@ export function RequestForm({
                         <SelectContent>
                           {memberOptions.map((member) => {
                             const availabilityStatus = memberAvailabilityStatus(member);
+                            const optionKey = memberAvailabilityKey(member);
                             const alreadySelected =
-                              selectedMemberIds.includes(member.member_user_id) &&
-                              m.memberUserId !== member.member_user_id;
+                              selectedMemberKeys.includes(optionKey) &&
+                              memberInputKey(m) !== optionKey;
+                            const availableDetail = [
+                              memberRoleLabel(member.member_role),
+                              member.member_department,
+                              member.member_email,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ");
 
                             return (
                               <SelectItem
-                                key={member.member_user_id}
-                                value={member.member_user_id}
+                                key={optionKey}
+                                value={optionKey}
                                 disabled={member.is_taken || alreadySelected}
                               >
                                 <span className="flex w-full items-center justify-between gap-3">
@@ -1294,7 +1340,7 @@ export function RequestForm({
                                         ? memberAvailabilityDetail(member)
                                         : alreadySelected
                                           ? "Already selected on this request"
-                                          : member.member_email}
+                                          : availableDetail}
                                     </span>
                                   </span>
                                   <span
@@ -1322,10 +1368,11 @@ export function RequestForm({
                         onChange={(e) =>
                           updateMember(i, {
                             memberUserId: null,
+                            externalPersonId: null,
                             member_name: e.target.value,
                           })
                         }
-                        placeholder="Type a name if not registered"
+                        placeholder="Type a one-off name if not in the list"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -1343,8 +1390,8 @@ export function RequestForm({
                   {!memberSchemaReady
                     ? "Member calendar is not ready, but you can still type member names manually."
                     : memberOptions.length === 0
-                      ? "No user profiles are available. Type member names manually."
-                      : "Choose registered members or type names manually for unregistered people."}
+                      ? "No registered users or saved drivers are available. Type a one-off name manually."
+                      : "Choose registered users or saved drivers, or type one-off names manually."}
                 </p>
               )}
               {membersReady && unavailableMemberOptions.length > 0 && (
@@ -1352,7 +1399,7 @@ export function RequestForm({
                   <div className="font-semibold text-foreground">Unavailable member dates</div>
                   {unavailableMemberOptions.map((member) => (
                     <div
-                      key={member.member_user_id}
+                      key={memberAvailabilityKey(member)}
                       className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                     >
                       <span className="font-medium">{member.member_name}</span>

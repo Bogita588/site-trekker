@@ -187,6 +187,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      site_visit_people: {
+        Row: {
+          created_at: string;
+          department: string | null;
+          full_name: string;
+          id: string;
+          is_active: boolean;
+          role: string;
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          department?: string | null;
+          full_name: string;
+          id?: string;
+          is_active?: boolean;
+          role?: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          department?: string | null;
+          full_name?: string;
+          id?: string;
+          is_active?: boolean;
+          role?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       site_visit_projects: {
         Row: {
           county: string | null;
@@ -375,6 +405,7 @@ export type Database = {
         Row: {
           created_at: string;
           department: string | null;
+          external_person_id: string | null;
           id: string;
           member_user_id: string | null;
           member_name: string;
@@ -383,6 +414,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           department?: string | null;
+          external_person_id?: string | null;
           id?: string;
           member_user_id?: string | null;
           member_name: string;
@@ -391,12 +423,20 @@ export type Database = {
         Update: {
           created_at?: string;
           department?: string | null;
+          external_person_id?: string | null;
           id?: string;
           member_user_id?: string | null;
           member_name?: string;
           request_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "site_visit_team_members_external_person_id_fkey";
+            columns: ["external_person_id"];
+            isOneToOne: false;
+            referencedRelation: "site_visit_people";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "site_visit_team_members_request_id_fkey";
             columns: ["request_id"];
@@ -450,10 +490,14 @@ export type Database = {
           _start_date: string;
         };
         Returns: {
+          external_person_id: string | null;
           is_taken: boolean;
+          member_department: string | null;
           member_email: string | null;
+          member_key: string;
           member_name: string;
-          member_user_id: string;
+          member_role: string;
+          member_user_id: string | null;
           taken_end_date: string | null;
           taken_request_id: string | null;
           taken_start_date: string | null;

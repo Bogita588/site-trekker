@@ -63,6 +63,13 @@ type OptimizationGroup = {
   weekStart: string;
 };
 
+type GroupMember = {
+  applicationCount: number;
+  department: string | null;
+  key: string;
+  name: string;
+};
+
 const PLANNING_STATUSES: PlanningStatus[] = [
   "unplanned",
   "combine",
@@ -231,57 +238,7 @@ function SiteVisitApplications() {
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
               {optimizationGroups.map((group) => (
-                <div key={group.id} className="rounded-md border p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-semibold">{groupTitle(group)}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        Week of {formatDate(group.weekStart)} • {group.rows.length} applications •{" "}
-                        {group.totalKmMin}-{group.totalKmMax} km
-                      </div>
-                      {group.type === "km-week" && (
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          Counties: {group.counties.join(", ")}
-                        </div>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => applyGroup(group)}
-                    >
-                      Use
-                    </Button>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                    <Badge variant="outline">
-                      {group.type === "county-week" ? "County/week" : "KM/week"}
-                    </Badge>
-                    <Badge variant="secondary">{formatKES(group.totalCost)}</Badge>
-                    <Badge variant="outline">Group {group.id}</Badge>
-                    {group.memberOverlaps.length > 0 && (
-                      <Badge variant="outline" className="border-warning/40 text-warning">
-                        Member overlap
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="mt-3 space-y-2 text-sm">
-                    {group.rows.map((row) => (
-                      <div key={row.id} className="rounded-md bg-muted/45 p-2">
-                        <div className="font-medium">{row.requester_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {projectSummary(row)} • {formatDate(primaryVisitDate(row))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {group.memberOverlaps.length > 0 && (
-                    <div className="mt-3 text-xs text-muted-foreground">
-                      Overlapping members: {group.memberOverlaps.join(", ")}
-                    </div>
-                  )}
-                </div>
+                <OptimizationGroupCard key={group.id} group={group} onUse={applyGroup} />
               ))}
             </div>
           )}
@@ -482,6 +439,121 @@ function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string;
   );
 }
 
+function OptimizationGroupCard({
+  group,
+  onUse,
+}: {
+  group: OptimizationGroup;
+  onUse: (group: OptimizationGroup) => void;
+}) {
+  const members = groupMembers(group);
+  const reasons = optimizationReasons(group);
+
+  return (
+    <div className="rounded-md border p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-semibold">{groupTitle(group)}</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            Week of {formatDate(group.weekStart)} • {group.rows.length} applications •{" "}
+            {group.totalKmMin}-{group.totalKmMax} km
+          </div>
+          {group.counties.length > 0 && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              Counties: {group.counties.join(", ")}
+            </div>
+          )}
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => onUse(group)}>
+          Use
+        </Button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <Badge variant="outline">{group.type === "county-week" ? "County/week" : "KM/week"}</Badge>
+        <Badge variant="secondary">{formatKES(group.totalCost)}</Badge>
+        <Badge variant="outline">Group {group.id}</Badge>
+        {group.memberOverlaps.length > 0 && (
+          <Badge variant="outline" className="border-warning/40 text-warning">
+            Member overlap
+          </Badge>
+        )}
+      </div>
+
+      <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+        <div className="text-xs font-semibold uppercase tracking-wide text-primary">
+          Automated suggestion
+        </div>
+        <p className="mt-1 text-sm font-medium">{automatedSuggestion(group)}</p>
+        <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
+          {reasons.map((reason) => (
+            <div key={reason}>• {reason}</div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3">
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Compare applications
+        </div>
+        <div className="mt-2 space-y-2">
+          {group.rows.map((row) => (
+            <div key={row.id} className="rounded-md bg-muted/45 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-medium">{row.requester_name}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {projectSummary(row)} • {requestLocationSummary(row)}
+                  </div>
+                </div>
+                <div className="text-right text-xs">
+                  <div className="font-semibold">{Math.round(totalKm(row))} km</div>
+                  <div className="text-muted-foreground">{formatKES(row.total_cost)}</div>
+                </div>
+              </div>
+              <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                <div>
+                  <span className="text-muted-foreground">Visit: </span>
+                  <span className="font-medium">{formatDate(primaryVisitDate(row))}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Members: </span>
+                  <span className="font-medium">{requestMembersSummary(row)}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 rounded-md border bg-background p-3">
+        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Combined members
+        </div>
+        {members.length === 0 ? (
+          <div className="mt-2 text-xs text-muted-foreground">No members listed.</div>
+        ) : (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {members.map((member) => (
+              <Badge
+                key={member.key}
+                variant="outline"
+                className={
+                  member.applicationCount > 1 ? "border-warning/40 text-warning" : undefined
+                }
+              >
+                {member.name}
+                {member.department ? ` · ${member.department}` : ""}
+                {member.applicationCount > 1 ? ` · ${member.applicationCount} applications` : ""}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function editFromRow(row: ApplicationRow | undefined): PlanningEdit {
   return {
     planned_visit_date: row?.planned_visit_date ?? "",
@@ -663,6 +735,112 @@ function groupTitle(group: OptimizationGroup) {
     return `${group.totalKmMin}-${group.totalKmMax} km range`;
   }
   return group.county;
+}
+
+function automatedSuggestion(group: OptimizationGroup) {
+  const memberCount = groupMembers(group).length;
+  const requestWord = group.rows.length === 1 ? "application" : "applications";
+  const memberWord = memberCount === 1 ? "member" : "members";
+
+  if (group.type === "county-week") {
+    return `Combine these ${group.rows.length} ${requestWord} into one planned visit for ${memberCount} ${memberWord} because they are in the same county during the same week.`;
+  }
+
+  return `Review these ${group.rows.length} ${requestWord} as one combined trip for ${memberCount} ${memberWord} because the visit distances are within ${KM_PROXIMITY_THRESHOLD} km in the same week.`;
+}
+
+function optimizationReasons(group: OptimizationGroup) {
+  const reasons = [
+    `Same planning week: ${formatDate(group.weekStart)}.`,
+    `Kilometre range: ${group.totalKmMin}-${group.totalKmMax} km (${group.totalKmMax - group.totalKmMin} km difference).`,
+    `Combined estimated budget currently totals ${formatKES(group.totalCost)}.`,
+  ];
+  const regions = groupRegions(group);
+  const stages = groupStages(group);
+
+  if (group.type === "county-week") {
+    reasons.unshift(`Same vicinity: all applications share ${group.county}.`);
+  } else {
+    reasons.unshift(
+      `Close travel effort: all applications fall within the ${KM_PROXIMITY_THRESHOLD} km proximity threshold.`,
+    );
+    if (group.counties.length > 0) {
+      reasons.push(`Counties to compare for route planning: ${group.counties.join(", ")}.`);
+    }
+  }
+
+  if (regions.length > 0) {
+    reasons.push(`Regions involved: ${regions.join(", ")}.`);
+  }
+  if (stages.length > 0) {
+    reasons.push(`Project stages involved: ${stages.join(", ")}.`);
+  }
+  if (group.memberOverlaps.length > 0) {
+    reasons.push(`Member overlap detected: ${group.memberOverlaps.join(", ")}.`);
+  }
+
+  return reasons;
+}
+
+function groupMembers(group: OptimizationGroup): GroupMember[] {
+  const members = new Map<string, GroupMember>();
+  const memberApplications = new Map<string, Set<string>>();
+
+  for (const row of group.rows) {
+    for (const member of row.site_visit_team_members) {
+      const key = memberKey(member);
+      if (!members.has(key)) {
+        members.set(key, {
+          applicationCount: 0,
+          department: member.department,
+          key,
+          name: member.member_name,
+        });
+      }
+      const applications = memberApplications.get(key) ?? new Set<string>();
+      applications.add(row.id);
+      memberApplications.set(key, applications);
+    }
+  }
+
+  return Array.from(members.values())
+    .map((member) => ({
+      ...member,
+      applicationCount: memberApplications.get(member.key)?.size ?? 0,
+    }))
+    .sort((a, b) => {
+      const countCompare = b.applicationCount - a.applicationCount;
+      if (countCompare) return countCompare;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+function groupRegions(group: OptimizationGroup) {
+  return uniqueValues(
+    group.rows.flatMap((row) => row.site_visit_projects.map((project) => project.region)),
+  );
+}
+
+function groupStages(group: OptimizationGroup) {
+  return uniqueValues(
+    group.rows.flatMap((row) => row.site_visit_projects.map((project) => project.stage)),
+  );
+}
+
+function requestLocationSummary(row: ApplicationRow) {
+  const parts = [
+    ...uniqueValues(row.site_visit_projects.map((project) => project.region)),
+    ...uniqueValues(row.site_visit_projects.map((project) => project.county)),
+    ...uniqueValues(row.site_visit_projects.map((project) => project.stage)),
+  ];
+  return parts.length > 0 ? parts.join(" / ") : "No location";
+}
+
+function requestMembersSummary(row: ApplicationRow) {
+  if (row.site_visit_team_members.length === 0) return "No members";
+  const names = row.site_visit_team_members.map((member) => member.member_name);
+  if (names.length <= 3) return names.join(", ");
+  return `${names.slice(0, 3).join(", ")} + ${names.length - 3} more`;
 }
 
 function projectSummary(row: ApplicationRow) {

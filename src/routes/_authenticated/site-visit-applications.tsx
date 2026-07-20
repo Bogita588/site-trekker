@@ -57,9 +57,6 @@ type OptimizationGroup = {
   memberOverlaps: string[];
   rows: ApplicationRow[];
   totalCost: number;
-  totalKmMax: number;
-  totalKmMin: number;
-  type: "county-week" | "km-week";
   weekStart: string;
 };
 
@@ -80,7 +77,6 @@ const PLANNING_STATUSES: PlanningStatus[] = [
 ];
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const KM_PROXIMITY_THRESHOLD = 100;
 
 function SiteVisitApplications() {
   const { isAdmin, loading, user } = useAuth();
@@ -174,7 +170,7 @@ function SiteVisitApplications() {
       return next;
     });
     toast.success(
-      `Applied ${group.type === "county-week" ? "county/week" : "km/week"} suggestion to ${group.rows.length} applications. Review the rows and click Save to persist.`,
+      `Applied county/week suggestion to ${group.rows.length} applications. Review the rows and click Save to persist.`,
     );
   };
 
@@ -238,13 +234,13 @@ function SiteVisitApplications() {
             Optimization Groups
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            Suggestions are sorted by latest planning week first, then kilometre range and budget.
+            Suggestions are sorted by latest planning week first, then county and budget.
           </p>
         </CardHeader>
         <CardContent>
           {optimizationGroups.length === 0 ? (
             <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No county/week or kilometre/week combinations need combining yet.
+              No same-county, same-week combinations need combining yet.
             </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
@@ -314,14 +310,9 @@ function SiteVisitApplications() {
                             ))}
                           </div>
                           <div className="mt-2 flex flex-wrap gap-1.5">
-                            {groups.some((group) => group.type === "county-week") && (
+                            {groups.length > 0 && (
                               <Badge variant="outline" className="border-accent/40 text-accent">
                                 Same county/week
-                              </Badge>
-                            )}
-                            {groups.some((group) => group.type === "km-week") && (
-                              <Badge variant="outline" className="border-primary/40 text-primary">
-                                Same week/km range
                               </Badge>
                             )}
                             {overlaps.length > 0 && (
@@ -466,12 +457,11 @@ function OptimizationGroupCard({
         <div className="min-w-0">
           <div className="font-semibold">{groupTitle(group)}</div>
           <div className="mt-1 text-xs text-muted-foreground">
-            Week of {formatDate(group.weekStart)} • {group.rows.length} applications •{" "}
-            {group.totalKmMin}-{group.totalKmMax} km
+            Week of {formatDate(group.weekStart)} • {group.rows.length} applications
           </div>
           {group.counties.length > 0 && (
             <div className="mt-1 text-xs text-muted-foreground">
-              Counties: {group.counties.join(", ")}
+              County: {group.counties.join(", ")}
             </div>
           )}
         </div>
@@ -486,7 +476,7 @@ function OptimizationGroupCard({
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        <Badge variant="outline">{group.type === "county-week" ? "County/week" : "KM/week"}</Badge>
+        <Badge variant="outline">County/week</Badge>
         <Badge variant="secondary">{formatKES(group.totalCost)}</Badge>
         <Badge variant="outline">Group {group.id}</Badge>
         {group.memberOverlaps.length > 0 && (
@@ -587,22 +577,20 @@ function asPlanningStatus(value: string | null | undefined): PlanningStatus {
 
 function sortApplications(rows: ApplicationRow[]) {
   return [...rows].sort((a, b) => {
-    const weekCompare = weekStartKey(primaryVisitDate(a)).localeCompare(
-      weekStartKey(primaryVisitDate(b)),
+    const weekCompare = weekStartKey(primaryVisitDate(b)).localeCompare(
+      weekStartKey(primaryVisitDate(a)),
     );
     if (weekCompare) return weekCompare;
-    const kmCompare = totalKm(a) - totalKm(b);
-    if (kmCompare) return kmCompare;
-    const dateCompare = primaryVisitDate(a).localeCompare(primaryVisitDate(b));
-    if (dateCompare) return dateCompare;
     const countyCompare = primaryCounty(a).localeCompare(primaryCounty(b));
     if (countyCompare) return countyCompare;
+    const dateCompare = primaryVisitDate(a).localeCompare(primaryVisitDate(b));
+    if (dateCompare) return dateCompare;
     return Number(b.total_cost ?? 0) - Number(a.total_cost ?? 0);
   });
 }
 
 function buildOptimizationGroups(rows: ApplicationRow[]): OptimizationGroup[] {
-  const groups = [...buildCountyWeekGroups(rows), ...buildKilometreWeekGroups(rows)];
+  const groups = buildCountyWeekGroups(rows);
   const seen = new Set<string>();
 
   return groups
@@ -618,11 +606,11 @@ function buildOptimizationGroups(rows: ApplicationRow[]): OptimizationGroup[] {
     .sort((a, b) => {
       const weekCompare = b.weekStart.localeCompare(a.weekStart);
       if (weekCompare) return weekCompare;
-      const kmCompare = a.totalKmMin - b.totalKmMin;
-      if (kmCompare) return kmCompare;
+      const countyCompare = a.county.localeCompare(b.county);
+      if (countyCompare) return countyCompare;
       const costCompare = b.totalCost - a.totalCost;
       if (costCompare) return costCompare;
-      return a.county.localeCompare(b.county);
+      return a.id.localeCompare(b.id);
     });
 }
 
@@ -642,79 +630,24 @@ function buildCountyWeekGroups(rows: ApplicationRow[]): OptimizationGroup[] {
         county,
         id,
         rows: groupRows,
-        type: "county-week",
         weekStart: weekStartKey(primaryVisitDate(groupRows[0])),
       });
     })
     .filter((group) => group.rows.length > 1);
 }
 
-function buildKilometreWeekGroups(rows: ApplicationRow[]): OptimizationGroup[] {
-  const grouped = new Map<string, ApplicationRow[]>();
-  for (const row of rows) {
-    const weekStart = weekStartKey(primaryVisitDate(row));
-    grouped.set(weekStart, [...(grouped.get(weekStart) ?? []), row]);
-  }
-
-  const groups: OptimizationGroup[] = [];
-  for (const [weekStart, weekRows] of grouped) {
-    const sortedRows = [...weekRows]
-      .filter((row) => totalKm(row) > 0)
-      .sort((a, b) => totalKm(a) - totalKm(b));
-    let cluster: ApplicationRow[] = [];
-
-    for (const row of sortedRows) {
-      if (cluster.length === 0) {
-        cluster = [row];
-        continue;
-      }
-
-      if (totalKm(row) - totalKm(cluster[0]) <= KM_PROXIMITY_THRESHOLD) {
-        cluster.push(row);
-        continue;
-      }
-
-      if (cluster.length > 1) {
-        groups.push(makeKilometreGroup(weekStart, cluster));
-      }
-      cluster = [row];
-    }
-
-    if (cluster.length > 1) {
-      groups.push(makeKilometreGroup(weekStart, cluster));
-    }
-  }
-
-  return groups;
-}
-
-function makeKilometreGroup(weekStart: string, rows: ApplicationRow[]): OptimizationGroup {
-  const minKm = Math.round(Math.min(...rows.map(totalKm)));
-  const maxKm = Math.round(Math.max(...rows.map(totalKm)));
-  return makeOptimizationGroup({
-    county: rows.map(primaryCounty).join(" / "),
-    id: `km-week-${weekStart}-${minKm}-${maxKm}`,
-    rows,
-    type: "km-week",
-    weekStart,
-  });
-}
-
 function makeOptimizationGroup({
   county,
   id,
   rows,
-  type,
   weekStart,
 }: {
   county: string;
   id: string;
   rows: ApplicationRow[];
-  type: OptimizationGroup["type"];
   weekStart: string;
 }): OptimizationGroup {
   const sortedRows = sortApplications(rows);
-  const kms = sortedRows.map(totalKm);
   return {
     county,
     counties: uniqueValues(sortedRows.map((row) => primaryCounty(row))),
@@ -722,9 +655,6 @@ function makeOptimizationGroup({
     memberOverlaps: memberOverlaps(sortedRows),
     rows: sortedRows,
     totalCost: sortedRows.reduce((sum, row) => sum + Number(row.total_cost ?? 0), 0),
-    totalKmMax: Math.round(Math.max(...kms)),
-    totalKmMin: Math.round(Math.min(...kms)),
-    type,
     weekStart,
   };
 }
@@ -747,9 +677,6 @@ function totalKm(row: ApplicationRow) {
 }
 
 function groupTitle(group: OptimizationGroup) {
-  if (group.type === "km-week") {
-    return `${group.totalKmMin}-${group.totalKmMax} km range`;
-  }
   return group.county;
 }
 
@@ -758,11 +685,7 @@ function automatedSuggestion(group: OptimizationGroup) {
   const requestWord = group.rows.length === 1 ? "application" : "applications";
   const memberWord = memberCount === 1 ? "member" : "members";
 
-  if (group.type === "county-week") {
-    return `Combine these ${group.rows.length} ${requestWord} into one planned visit for ${memberCount} ${memberWord} because they are in the same county during the same week.`;
-  }
-
-  return `Review these ${group.rows.length} ${requestWord} as one combined trip for ${memberCount} ${memberWord} because the visit distances are within ${KM_PROXIMITY_THRESHOLD} km in the same week.`;
+  return `Combine these ${group.rows.length} ${requestWord} into one planned visit for ${memberCount} ${memberWord} because they are in the same county during the same week.`;
 }
 
 function planningNoteForGroup(group: OptimizationGroup) {
@@ -773,23 +696,12 @@ function planningNoteForGroup(group: OptimizationGroup) {
 
 function optimizationReasons(group: OptimizationGroup) {
   const reasons = [
+    `Same vicinity: all applications share ${group.county}.`,
     `Same planning week: ${formatDate(group.weekStart)}.`,
-    `Kilometre range: ${group.totalKmMin}-${group.totalKmMax} km (${group.totalKmMax - group.totalKmMin} km difference).`,
     `Combined estimated budget currently totals ${formatKES(group.totalCost)}.`,
   ];
   const regions = groupRegions(group);
   const stages = groupStages(group);
-
-  if (group.type === "county-week") {
-    reasons.unshift(`Same vicinity: all applications share ${group.county}.`);
-  } else {
-    reasons.unshift(
-      `Close travel effort: all applications fall within the ${KM_PROXIMITY_THRESHOLD} km proximity threshold.`,
-    );
-    if (group.counties.length > 0) {
-      reasons.push(`Counties to compare for route planning: ${group.counties.join(", ")}.`);
-    }
-  }
 
   if (regions.length > 0) {
     reasons.push(`Regions involved: ${regions.join(", ")}.`);

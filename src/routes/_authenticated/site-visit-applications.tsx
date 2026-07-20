@@ -156,18 +156,26 @@ function SiteVisitApplications() {
   };
 
   const applyGroup = (group: OptimizationGroup) => {
+    const defaultNote = planningNoteForGroup(group);
     setEdits((current) => {
       const next = { ...current };
       for (const row of group.rows) {
+        const currentEdit = next[row.id] ?? editFromRow(row);
         next[row.id] = {
-          ...(next[row.id] ?? editFromRow(row)),
-          planned_visit_date: next[row.id]?.planned_visit_date || group.weekStart,
+          ...currentEdit,
+          planned_visit_date: currentEdit.planned_visit_date || group.weekStart,
           planning_group_key: group.id,
+          planning_notes: currentEdit.planning_notes.trim()
+            ? currentEdit.planning_notes
+            : defaultNote,
           planning_status: "combine",
         };
       }
       return next;
     });
+    toast.success(
+      `Applied ${group.type === "county-week" ? "county/week" : "km/week"} suggestion to ${group.rows.length} applications. Review the rows and click Save to persist.`,
+    );
   };
 
   const savePlanning = async (row: ApplicationRow) => {
@@ -229,11 +237,14 @@ function SiteVisitApplications() {
             <GitMerge className="h-4 w-4" />
             Optimization Groups
           </CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Suggestions are sorted by latest planning week first, then kilometre range and budget.
+          </p>
         </CardHeader>
         <CardContent>
           {optimizationGroups.length === 0 ? (
             <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No county/week combinations need combining yet.
+              No county/week or kilometre/week combinations need combining yet.
             </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
@@ -464,9 +475,14 @@ function OptimizationGroupCard({
             </div>
           )}
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => onUse(group)}>
-          Use
-        </Button>
+        <div className="shrink-0 text-right">
+          <Button type="button" variant="outline" size="sm" onClick={() => onUse(group)}>
+            Use suggestion
+          </Button>
+          <div className="mt-1 max-w-36 text-[11px] leading-snug text-muted-foreground">
+            Fills status, date, group key, and reason.
+          </div>
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -600,13 +616,13 @@ function buildOptimizationGroups(rows: ApplicationRow[]): OptimizationGroup[] {
       return true;
     })
     .sort((a, b) => {
-      const weekCompare = a.weekStart.localeCompare(b.weekStart);
+      const weekCompare = b.weekStart.localeCompare(a.weekStart);
       if (weekCompare) return weekCompare;
       const kmCompare = a.totalKmMin - b.totalKmMin;
       if (kmCompare) return kmCompare;
-      const countyCompare = a.county.localeCompare(b.county);
-      if (countyCompare) return countyCompare;
-      return b.totalCost - a.totalCost;
+      const costCompare = b.totalCost - a.totalCost;
+      if (costCompare) return costCompare;
+      return a.county.localeCompare(b.county);
     });
 }
 
@@ -747,6 +763,12 @@ function automatedSuggestion(group: OptimizationGroup) {
   }
 
   return `Review these ${group.rows.length} ${requestWord} as one combined trip for ${memberCount} ${memberWord} because the visit distances are within ${KM_PROXIMITY_THRESHOLD} km in the same week.`;
+}
+
+function planningNoteForGroup(group: OptimizationGroup) {
+  return [`Automated suggestion: ${automatedSuggestion(group)}`, ...optimizationReasons(group)]
+    .join("\n")
+    .trim();
 }
 
 function optimizationReasons(group: OptimizationGroup) {

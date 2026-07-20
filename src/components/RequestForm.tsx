@@ -548,6 +548,13 @@ export function RequestForm({
   const duplicateSelectedMemberIds = selectedMemberIds.filter(
     (memberUserId, index) => selectedMemberIds.indexOf(memberUserId) !== index,
   );
+  const manualMemberNames = members
+    .filter((member) => !member.memberUserId)
+    .map((member) => member.member_name.trim().toLowerCase())
+    .filter(Boolean);
+  const duplicateManualMemberNames = manualMemberNames.filter(
+    (memberName, index) => manualMemberNames.indexOf(memberName) !== index,
+  );
   const selectedUnavailableMember = members.find((member) => {
     if (!member.memberUserId) return false;
     return memberOptions.find((option) => option.member_user_id === member.memberUserId)?.is_taken;
@@ -699,16 +706,14 @@ export function RequestForm({
     if (s === 2) {
       if (!dateRangeIsValid) return "Select valid start and end dates before adding team members";
       if (!membersReady) return "Member availability is still loading";
-      if (!memberSchemaReady)
-        return "Member calendar is not ready. Apply the latest database migration.";
       if (members.filter((m) => m.member_name.trim()).length === 0) {
         return "Add at least one team member";
       }
-      if (members.some((m) => !m.memberUserId)) {
-        return "Select each team member from the dropdown";
-      }
       if (duplicateSelectedMemberIds.length > 0) {
         return "The same team member cannot be selected twice";
+      }
+      if (duplicateManualMemberNames.length > 0) {
+        return "The same manually entered member cannot be added twice";
       }
       if (selectedUnavailableMember) {
         return `${selectedUnavailableMember.member_name} is already taken or on hold for this period`;
@@ -1258,8 +1263,8 @@ export function RequestForm({
                     )}
                   </div>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5 md:col-span-2">
-                      <Label>Name</Label>
+                    <div className="space-y-1.5">
+                      <Label>Registered member (optional)</Label>
                       <Select
                         value={m.memberUserId ?? undefined}
                         onValueChange={(value) => handleMemberSelect(i, value)}
@@ -1311,6 +1316,19 @@ export function RequestForm({
                       </Select>
                     </div>
                     <div className="space-y-1.5">
+                      <Label>Member name</Label>
+                      <Input
+                        value={m.member_name}
+                        onChange={(e) =>
+                          updateMember(i, {
+                            memberUserId: null,
+                            member_name: e.target.value,
+                          })
+                        }
+                        placeholder="Type a name if not registered"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
                       <Label>Department (optional)</Label>
                       <Input
                         value={m.department}
@@ -1323,10 +1341,10 @@ export function RequestForm({
               {dateRangeIsValid && membersReady && (
                 <p className="text-xs text-muted-foreground">
                   {!memberSchemaReady
-                    ? "Member calendar is not ready. Apply the latest database migration."
+                    ? "Member calendar is not ready, but you can still type member names manually."
                     : memberOptions.length === 0
-                      ? "No user profiles are available for team selection."
-                      : "Choose available members for the selected visit period."}
+                      ? "No user profiles are available. Type member names manually."
+                      : "Choose registered members or type names manually for unregistered people."}
                 </p>
               )}
               {membersReady && unavailableMemberOptions.length > 0 && (

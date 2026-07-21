@@ -1,7 +1,15 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, GitMerge, MapPin, Save, UsersRound, type LucideIcon } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardCheck,
+  GitMerge,
+  MapPin,
+  Save,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,6 +91,7 @@ function SiteVisitApplications() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [edits, setEdits] = useState<Record<string, PlanningEdit>>({});
+  const [applyingGroupId, setApplyingGroupId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,8 +160,28 @@ function SiteVisitApplications() {
     }));
   };
 
-  const applyGroup = (group: OptimizationGroup) => {
+  const applyGroup = async (group: OptimizationGroup) => {
     const defaultNote = planningNoteForGroup(group);
+    const rowIds = group.rows.map((row) => row.id);
+    setApplyingGroupId(group.id);
+    const { error } = await supabase
+      .from("site_visit_requests")
+      .update({
+        optimized_at: new Date().toISOString(),
+        optimized_by: user?.id ?? null,
+        planned_visit_date: group.weekStart,
+        planning_group_key: group.id,
+        planning_notes: defaultNote,
+        planning_status: "combine",
+      })
+      .in("id", rowIds);
+    setApplyingGroupId(null);
+
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+
     setEdits((current) => {
       const next = { ...current };
       for (const row of group.rows) {
@@ -169,9 +198,12 @@ function SiteVisitApplications() {
       }
       return next;
     });
-    toast.success(
-      `Applied county/week suggestion to ${group.rows.length} applications. Review the rows and click Save to persist.`,
-    );
+
+    toast.success(`Applied suggestion to ${group.rows.length} applications`);
+    qc.invalidateQueries({ queryKey: ["site-visit-applications"] });
+    qc.invalidateQueries({ queryKey: ["site-visit-plan-review"] });
+    qc.invalidateQueries({ queryKey: ["all-requests"] });
+    navigate({ to: "/site-visit-plan-review" });
   };
 
   const savePlanning = async (row: ApplicationRow) => {
@@ -197,6 +229,7 @@ function SiteVisitApplications() {
 
     toast.success("Planning row saved");
     qc.invalidateQueries({ queryKey: ["site-visit-applications"] });
+    qc.invalidateQueries({ queryKey: ["site-visit-plan-review"] });
     qc.invalidateQueries({ queryKey: ["all-requests"] });
     qc.invalidateQueries({ queryKey: ["request", row.id] });
   };
@@ -206,17 +239,25 @@ function SiteVisitApplications() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Site Visit Applications</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="max-w-full min-w-0 space-y-5 overflow-x-hidden">
+      <div className="flex min-w-0 flex-col gap-3 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
+            Site Visit Applications
+          </h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
             Admin planning for county grouping, calendar conflicts, cost, and member overlaps
           </p>
         </div>
+        <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
+          <Link to="/site-visit-plan-review">
+            <ClipboardCheck className="mr-2 h-4 w-4" />
+            <span className="truncate">Review applied combinations</span>
+          </Link>
+        </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={CalendarDays} label="Applications" value={String(applications.length)} />
         <Metric
           icon={MapPin}
@@ -227,8 +268,8 @@ function SiteVisitApplications() {
         <Metric icon={UsersRound} label="Clashes" value={String(overlapRowCount)} />
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
+      <Card className="min-w-0 overflow-hidden">
+        <CardHeader className="border-b bg-muted/20 pb-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <GitMerge className="h-4 w-4" />
             Optimization Groups
@@ -237,24 +278,37 @@ function SiteVisitApplications() {
             Suggestions are sorted by latest planning week first, then county and budget.
           </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4">
           {optimizationGroups.length === 0 ? (
             <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
               No same-county, same-week combinations need combining yet.
             </div>
           ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid min-w-0 gap-3 lg:grid-cols-2">
               {optimizationGroups.map((group) => (
-                <OptimizationGroupCard key={group.id} group={group} onUse={applyGroup} />
+                <OptimizationGroupCard
+                  key={group.id}
+                  group={group}
+                  applying={applyingGroupId === group.id}
+                  onUse={applyGroup}
+                />
               ))}
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Applications Table</CardTitle>
+      <Card className="min-w-0 overflow-hidden">
+        <CardHeader className="border-b bg-muted/20 pb-4">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <CardTitle className="text-base">Applications</CardTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Sort, review, and update planning details for submitted site visit applications.
+              </p>
+            </div>
+            <Badge variant="secondary">{sortedApplications.length} submitted</Badge>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {sortedApplications.length === 0 ? (
@@ -262,160 +316,187 @@ function SiteVisitApplications() {
               No submitted applications yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1180px] text-sm">
-                <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="w-[150px] p-3">Calendar</th>
-                    <th className="w-[240px] p-3">Location</th>
-                    <th className="w-[230px] p-3">Application</th>
-                    <th className="w-[180px] p-3">Members</th>
-                    <th className="w-[130px] p-3">Cost</th>
-                    <th className="w-[280px] p-3">Admin Plan</th>
-                    <th className="w-[92px] p-3 text-right">Save</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedApplications.map((row) => {
-                    const edit = edits[row.id] ?? editFromRow(row);
-                    const groups = groupsByRowId.get(row.id) ?? [];
-                    const overlaps = rowOverlaps(row, applications);
+            <>
+              <div className="grid gap-3 p-3 2xl:hidden">
+                {sortedApplications.map((row) => {
+                  const edit = edits[row.id] ?? editFromRow(row);
+                  const groups = groupsByRowId.get(row.id) ?? [];
+                  const overlaps = rowOverlaps(row, applications);
 
-                    return (
-                      <tr key={row.id} className="border-b align-top transition hover:bg-primary/5">
-                        <td className="p-3">
-                          <div className="font-medium">{formatDate(primaryVisitDate(row))}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {formatDate(row.start_date)} to {formatDate(row.end_date)}
-                          </div>
-                          <Input
-                            type="date"
-                            className="mt-3 h-9"
-                            value={edit.planned_visit_date}
-                            onChange={(event) =>
-                              updateEdit(row.id, { planned_visit_date: event.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="p-3">
-                          <div className="font-medium">{primaryCounty(row)}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {projectSummary(row)}
-                          </div>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {locationTags(row).map((tag) => (
-                              <Badge key={tag} variant="outline" className="text-[11px]">
-                                {tag}
-                              </Badge>
-                            ))}
-                          </div>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {groups.length > 0 && (
-                              <Badge variant="outline" className="border-accent/40 text-accent">
-                                Same county/week
-                              </Badge>
-                            )}
-                            {overlaps.length > 0 && (
-                              <Badge variant="outline" className="border-warning/40 text-warning">
-                                Member overlap
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <div className="font-medium">{row.requester_name}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {row.vehicle_name}
-                          </div>
-                          <div className="mt-2">
-                            <StatusBadge status={row.status} />
-                          </div>
-                          <Button asChild variant="link" size="sm" className="mt-2 h-auto p-0">
-                            <Link to="/requests/$id" params={{ id: row.id }}>
-                              Open request
-                            </Link>
-                          </Button>
-                        </td>
-                        <td className="p-3">
-                          <div className="space-y-1">
-                            {row.site_visit_team_members.length === 0 ? (
-                              <span className="text-xs text-muted-foreground">No members</span>
-                            ) : (
-                              row.site_visit_team_members.map((member) => (
-                                <div key={member.id} className="text-xs">
-                                  <div className="font-medium">{member.member_name}</div>
-                                  {member.department && (
-                                    <div className="text-muted-foreground">{member.department}</div>
-                                  )}
-                                </div>
-                              ))
-                            )}
-                          </div>
-                          {overlaps.length > 0 && (
-                            <div className="mt-2 text-xs text-muted-foreground">
-                              Also in: {overlaps.join(", ")}
+                  return (
+                    <ApplicationPlanningCard
+                      key={row.id}
+                      row={row}
+                      edit={edit}
+                      groups={groups}
+                      overlaps={overlaps}
+                      saving={savingId === row.id}
+                      onUpdate={(patch) => updateEdit(row.id, patch)}
+                      onSave={() => void savePlanning(row)}
+                    />
+                  );
+                })}
+              </div>
+              <div className="hidden max-w-full overflow-x-auto 2xl:block">
+                <table className="w-full min-w-[1120px] text-sm">
+                  <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="w-[160px] p-3">Calendar</th>
+                      <th className="w-[220px] p-3">Location</th>
+                      <th className="w-[230px] p-3">Application</th>
+                      <th className="w-[180px] p-3">Members</th>
+                      <th className="w-[130px] p-3">Cost</th>
+                      <th className="w-[280px] p-3">Admin Plan</th>
+                      <th className="w-[92px] p-3 text-right">Save</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedApplications.map((row) => {
+                      const edit = edits[row.id] ?? editFromRow(row);
+                      const groups = groupsByRowId.get(row.id) ?? [];
+                      const overlaps = rowOverlaps(row, applications);
+
+                      return (
+                        <tr
+                          key={row.id}
+                          className="border-b align-top transition hover:bg-primary/5"
+                        >
+                          <td className="p-3">
+                            <div className="font-medium">{formatDate(primaryVisitDate(row))}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {formatDate(row.start_date)} to {formatDate(row.end_date)}
                             </div>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <div className="font-semibold">{formatKES(row.total_cost)}</div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {row.total_km} km
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <div className="grid gap-2">
-                            <Select
-                              value={edit.planning_status}
-                              onValueChange={(value) =>
-                                updateEdit(row.id, { planning_status: value as PlanningStatus })
-                              }
-                            >
-                              <SelectTrigger className="h-9">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {PLANNING_STATUSES.map((status) => (
-                                  <SelectItem key={status} value={status}>
-                                    {status}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
                             <Input
-                              placeholder="Group key"
-                              value={edit.planning_group_key}
+                              type="date"
+                              className="mt-3 h-9"
+                              value={edit.planned_visit_date}
                               onChange={(event) =>
-                                updateEdit(row.id, { planning_group_key: event.target.value })
+                                updateEdit(row.id, { planned_visit_date: event.target.value })
                               }
                             />
-                            <Textarea
-                              placeholder="Planning notes"
-                              className="min-h-16"
-                              value={edit.planning_notes}
-                              onChange={(event) =>
-                                updateEdit(row.id, { planning_notes: event.target.value })
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td className="p-3 text-right">
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={savingId === row.id}
-                            onClick={() => void savePlanning(row)}
-                          >
-                            <Save className="h-4 w-4" />
-                            {savingId === row.id ? "Saving" : "Save"}
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td className="p-3">
+                            <div className="font-medium">{primaryCounty(row)}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {projectSummary(row)}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {locationTags(row).map((tag) => (
+                                <Badge key={tag} variant="outline" className="text-[11px]">
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {groups.length > 0 && (
+                                <Badge variant="outline" className="border-accent/40 text-accent">
+                                  Same county/week
+                                </Badge>
+                              )}
+                              {overlaps.length > 0 && (
+                                <Badge variant="outline" className="border-warning/40 text-warning">
+                                  Member overlap
+                                </Badge>
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <div className="font-medium">{row.requester_name}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {row.vehicle_name}
+                            </div>
+                            <div className="mt-2">
+                              <StatusBadge status={row.status} />
+                            </div>
+                            <Button asChild variant="link" size="sm" className="mt-2 h-auto p-0">
+                              <Link to="/requests/$id" params={{ id: row.id }}>
+                                Open request
+                              </Link>
+                            </Button>
+                          </td>
+                          <td className="p-3">
+                            <div className="space-y-1">
+                              {row.site_visit_team_members.length === 0 ? (
+                                <span className="text-xs text-muted-foreground">No members</span>
+                              ) : (
+                                row.site_visit_team_members.map((member) => (
+                                  <div key={member.id} className="text-xs">
+                                    <div className="font-medium">{member.member_name}</div>
+                                    {member.department && (
+                                      <div className="text-muted-foreground">
+                                        {member.department}
+                                      </div>
+                                    )}
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            {overlaps.length > 0 && (
+                              <div className="mt-2 text-xs text-muted-foreground">
+                                Also in: {overlaps.join(", ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <div className="font-semibold">{formatKES(row.total_cost)}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {row.total_km} km
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <div className="grid gap-2">
+                              <Select
+                                value={edit.planning_status}
+                                onValueChange={(value) =>
+                                  updateEdit(row.id, { planning_status: value as PlanningStatus })
+                                }
+                              >
+                                <SelectTrigger className="h-9">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {PLANNING_STATUSES.map((status) => (
+                                    <SelectItem key={status} value={status}>
+                                      {planningStatusLabel(status)}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <Input
+                                placeholder="Group key"
+                                value={edit.planning_group_key}
+                                onChange={(event) =>
+                                  updateEdit(row.id, { planning_group_key: event.target.value })
+                                }
+                              />
+                              <Textarea
+                                placeholder="Planning notes"
+                                className="min-h-16"
+                                value={edit.planning_notes}
+                                onChange={(event) =>
+                                  updateEdit(row.id, { planning_notes: event.target.value })
+                                }
+                              />
+                            </div>
+                          </td>
+                          <td className="p-3 text-right">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={savingId === row.id}
+                              onClick={() => void savePlanning(row)}
+                            >
+                              <Save className="h-4 w-4" />
+                              {savingId === row.id ? "Saving" : "Save"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -425,13 +506,13 @@ function SiteVisitApplications() {
 
 function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
+    <Card className="min-w-0">
+      <CardContent className="flex min-w-0 items-center gap-3 p-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </div>
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="min-w-0">
+          <div className="break-words text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </div>
           <div className="text-2xl font-bold">{value}</div>
@@ -442,20 +523,22 @@ function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string;
 }
 
 function OptimizationGroupCard({
+  applying,
   group,
   onUse,
 }: {
+  applying: boolean;
   group: OptimizationGroup;
-  onUse: (group: OptimizationGroup) => void;
+  onUse: (group: OptimizationGroup) => void | Promise<void>;
 }) {
   const members = groupMembers(group);
   const reasons = optimizationReasons(group);
 
   return (
-    <div className="rounded-md border p-4">
-      <div className="flex items-start justify-between gap-3">
+    <div className="rounded-md border bg-background p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <div className="font-semibold">{groupTitle(group)}</div>
+          <div className="break-words text-base font-semibold">{groupTitle(group)}</div>
           <div className="mt-1 text-xs text-muted-foreground">
             Week of {formatDate(group.weekStart)} • {group.rows.length} applications
           </div>
@@ -465,12 +548,19 @@ function OptimizationGroupCard({
             </div>
           )}
         </div>
-        <div className="shrink-0 text-right">
-          <Button type="button" variant="outline" size="sm" onClick={() => onUse(group)}>
-            Use suggestion
+        <div className="shrink-0 sm:text-right">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={applying}
+            className="w-full sm:w-auto"
+            onClick={() => void onUse(group)}
+          >
+            {applying ? "Applying..." : "Apply & review"}
           </Button>
-          <div className="mt-1 max-w-36 text-[11px] leading-snug text-muted-foreground">
-            Fills status, date, group key, and reason.
+          <div className="mt-1 text-[11px] leading-snug text-muted-foreground sm:max-w-36">
+            Saves the suggestion, then opens the review table.
           </div>
         </div>
       </div>
@@ -478,7 +568,9 @@ function OptimizationGroupCard({
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         <Badge variant="outline">County/week</Badge>
         <Badge variant="secondary">{formatKES(group.totalCost)}</Badge>
-        <Badge variant="outline">Group {group.id}</Badge>
+        <Badge variant="outline" title={group.id}>
+          <span className="max-w-[220px] truncate">Group {group.id}</span>
+        </Badge>
         {group.memberOverlaps.length > 0 && (
           <Badge variant="outline" className="border-warning/40 text-warning">
             Member overlap
@@ -493,7 +585,7 @@ function OptimizationGroupCard({
         <p className="mt-1 text-sm font-medium">{automatedSuggestion(group)}</p>
         <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
           {reasons.map((reason) => (
-            <div key={reason}>• {reason}</div>
+            <div key={reason}>- {reason}</div>
           ))}
         </div>
       </div>
@@ -560,6 +652,172 @@ function OptimizationGroupCard({
   );
 }
 
+function ApplicationPlanningCard({
+  edit,
+  groups,
+  onSave,
+  onUpdate,
+  overlaps,
+  row,
+  saving,
+}: {
+  edit: PlanningEdit;
+  groups: OptimizationGroup[];
+  onSave: () => void;
+  onUpdate: (patch: Partial<PlanningEdit>) => void;
+  overlaps: string[];
+  row: ApplicationRow;
+  saving: boolean;
+}) {
+  return (
+    <div className="rounded-md border bg-background p-4 shadow-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="break-words text-base font-semibold">{row.requester_name}</div>
+            <StatusBadge status={row.status} />
+          </div>
+          <div className="mt-1 text-sm text-muted-foreground">{projectSummary(row)}</div>
+          <Button asChild variant="link" size="sm" className="mt-2 h-auto p-0">
+            <Link to="/requests/$id" params={{ id: row.id }}>
+              Open request
+            </Link>
+          </Button>
+        </div>
+        <div className="shrink-0 sm:text-right">
+          <div className="text-base font-semibold">{formatKES(row.total_cost)}</div>
+          <div className="text-xs text-muted-foreground">{row.total_km} km</div>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <CompactDetail
+          label="Calendar"
+          value={formatDate(primaryVisitDate(row))}
+          detail={`${formatDate(row.start_date)} to ${formatDate(row.end_date)}`}
+        />
+        <CompactDetail
+          label="County"
+          value={primaryCounty(row)}
+          detail={requestLocationSummary(row)}
+        />
+        <CompactDetail label="Vehicle" value={row.vehicle_name} />
+        <CompactDetail label="Members" value={requestMembersSummary(row)} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {locationTags(row).map((tag) => (
+          <Badge key={tag} variant="outline" className="text-[11px]">
+            {tag}
+          </Badge>
+        ))}
+        {groups.length > 0 && (
+          <Badge variant="outline" className="border-accent/40 text-accent">
+            Same county/week
+          </Badge>
+        )}
+        {overlaps.length > 0 && (
+          <Badge variant="outline" className="border-warning/40 text-warning">
+            Member overlap
+          </Badge>
+        )}
+      </div>
+
+      {overlaps.length > 0 && (
+        <div className="mt-3 rounded-md border border-warning/30 bg-warning/10 p-3 text-xs text-foreground">
+          <span className="font-semibold">Overlaps: </span>
+          {overlaps.join(", ")}
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-[220px_1fr]">
+        <div className="grid gap-3">
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Planned date</div>
+            <Input
+              type="date"
+              value={edit.planned_visit_date}
+              onChange={(event) => onUpdate({ planned_visit_date: event.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Status</div>
+            <PlanningStatusSelect
+              value={edit.planning_status}
+              onChange={(planning_status) => onUpdate({ planning_status })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Group key</div>
+            <Input
+              value={edit.planning_group_key}
+              onChange={(event) => onUpdate({ planning_group_key: event.target.value })}
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-muted-foreground">Planning notes</div>
+          <Textarea
+            className="min-h-36"
+            value={edit.planning_notes}
+            onChange={(event) => onUpdate({ planning_notes: event.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 flex justify-end">
+        <Button type="button" disabled={saving} onClick={onSave} className="w-full sm:w-auto">
+          <Save className="h-4 w-4" />
+          {saving ? "Saving" : "Save planning"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CompactDetail({
+  detail,
+  label,
+  value,
+}: {
+  detail?: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0 rounded-md border bg-muted/20 p-3">
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 truncate font-medium">{value}</div>
+      {detail && <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{detail}</div>}
+    </div>
+  );
+}
+
+function PlanningStatusSelect({
+  onChange,
+  value,
+}: {
+  onChange: (value: PlanningStatus) => void;
+  value: PlanningStatus;
+}) {
+  return (
+    <Select value={value} onValueChange={(nextValue) => onChange(nextValue as PlanningStatus)}>
+      <SelectTrigger className="h-9">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {PLANNING_STATUSES.map((status) => (
+          <SelectItem key={status} value={status}>
+            {planningStatusLabel(status)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function editFromRow(row: ApplicationRow | undefined): PlanningEdit {
   return {
     planned_visit_date: row?.planned_visit_date ?? "",
@@ -573,6 +831,24 @@ function asPlanningStatus(value: string | null | undefined): PlanningStatus {
   return PLANNING_STATUSES.includes(value as PlanningStatus)
     ? (value as PlanningStatus)
     : "unplanned";
+}
+
+function planningStatusLabel(status: PlanningStatus) {
+  switch (status) {
+    case "combine":
+      return "Combine";
+    case "scheduled":
+      return "Scheduled";
+    case "deferred":
+      return "Deferred";
+    case "conflict":
+      return "Conflict";
+    case "completed":
+      return "Completed";
+    case "unplanned":
+    default:
+      return "Unplanned";
+  }
 }
 
 function sortApplications(rows: ApplicationRow[]) {

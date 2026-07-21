@@ -12,6 +12,7 @@ import {
   Inbox,
   Bell,
   CheckCheck,
+  ClipboardCheck,
   Users as UsersIcon,
   GitMerge,
   type LucideIcon,
@@ -222,6 +223,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/requests", icon: ListChecks, label: "Requests" },
     ...(isAdmin ? [{ to: "/all-requests", icon: Inbox, label: "Approvals" }] : []),
     ...(isAdmin ? [{ to: "/site-visit-applications", icon: GitMerge, label: "Planning" }] : []),
+    ...(isAdmin
+      ? [{ to: "/site-visit-plan-review", icon: ClipboardCheck, label: "Optimized" }]
+      : []),
     { to: "/reports", icon: BarChart3, label: "Reports" },
     ...(isAdmin ? [{ to: "/users", icon: UsersIcon, label: "Users" }] : []),
     ...(isAdmin ? [{ to: "/settings", icon: Settings, label: "Settings" }] : []),
@@ -312,8 +316,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <main className="min-h-svh flex-1 pb-28 lg:pb-8 lg:pl-64">
-          <div className="mx-auto max-w-6xl p-3 sm:p-5 lg:p-8">{children}</div>
+        <main className="min-h-svh min-w-0 flex-1 overflow-x-hidden pb-28 lg:pb-8 lg:pl-64">
+          <div className="mx-auto w-full max-w-6xl min-w-0 p-3 sm:p-5 lg:p-8">{children}</div>
         </main>
       </div>
 

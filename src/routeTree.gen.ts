@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
+import { Route as AuthenticatedSiteVisitPlanReviewRouteImport } from './routes/_authenticated/site-visit-plan-review'
 import { Route as AuthenticatedSiteVisitApplicationsRouteImport } from './routes/_authenticated/site-visit-applications'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
@@ -53,6 +54,12 @@ const AuthenticatedUsersRoute = AuthenticatedUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedSiteVisitPlanReviewRoute =
+  AuthenticatedSiteVisitPlanReviewRouteImport.update({
+    id: '/site-visit-plan-review',
+    path: '/site-visit-plan-review',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSiteVisitApplicationsRoute =
   AuthenticatedSiteVisitApplicationsRouteImport.update({
     id: '/site-visit-applications',
@@ -108,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/site-visit-applications': typeof AuthenticatedSiteVisitApplicationsRoute
+  '/site-visit-plan-review': typeof AuthenticatedSiteVisitPlanReviewRoute
   '/users': typeof AuthenticatedUsersRoute
   '/requests/$id': typeof AuthenticatedRequestsIdRoute
   '/requests/new': typeof AuthenticatedRequestsNewRoute
@@ -123,6 +131,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/site-visit-applications': typeof AuthenticatedSiteVisitApplicationsRoute
+  '/site-visit-plan-review': typeof AuthenticatedSiteVisitPlanReviewRoute
   '/users': typeof AuthenticatedUsersRoute
   '/requests/$id': typeof AuthenticatedRequestsIdRoute
   '/requests/new': typeof AuthenticatedRequestsNewRoute
@@ -140,6 +149,7 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/site-visit-applications': typeof AuthenticatedSiteVisitApplicationsRoute
+  '/_authenticated/site-visit-plan-review': typeof AuthenticatedSiteVisitPlanReviewRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/requests/$id': typeof AuthenticatedRequestsIdRoute
   '/_authenticated/requests/new': typeof AuthenticatedRequestsNewRoute
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/site-visit-applications'
+    | '/site-visit-plan-review'
     | '/users'
     | '/requests/$id'
     | '/requests/new'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/settings'
     | '/site-visit-applications'
+    | '/site-visit-plan-review'
     | '/users'
     | '/requests/$id'
     | '/requests/new'
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/_authenticated/settings'
     | '/_authenticated/site-visit-applications'
+    | '/_authenticated/site-visit-plan-review'
     | '/_authenticated/users'
     | '/_authenticated/requests/$id'
     | '/_authenticated/requests/new'
@@ -244,6 +257,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof AuthenticatedUsersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/site-visit-plan-review': {
+      id: '/_authenticated/site-visit-plan-review'
+      path: '/site-visit-plan-review'
+      fullPath: '/site-visit-plan-review'
+      preLoaderRoute: typeof AuthenticatedSiteVisitPlanReviewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/site-visit-applications': {
@@ -311,6 +331,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSiteVisitApplicationsRoute: typeof AuthenticatedSiteVisitApplicationsRoute
+  AuthenticatedSiteVisitPlanReviewRoute: typeof AuthenticatedSiteVisitPlanReviewRoute
   AuthenticatedUsersRoute: typeof AuthenticatedUsersRoute
   AuthenticatedRequestsIdRoute: typeof AuthenticatedRequestsIdRoute
   AuthenticatedRequestsNewRoute: typeof AuthenticatedRequestsNewRoute
@@ -324,6 +345,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSiteVisitApplicationsRoute:
     AuthenticatedSiteVisitApplicationsRoute,
+  AuthenticatedSiteVisitPlanReviewRoute: AuthenticatedSiteVisitPlanReviewRoute,
   AuthenticatedUsersRoute: AuthenticatedUsersRoute,
   AuthenticatedRequestsIdRoute: AuthenticatedRequestsIdRoute,
   AuthenticatedRequestsNewRoute: AuthenticatedRequestsNewRoute,

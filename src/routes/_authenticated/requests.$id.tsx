@@ -152,6 +152,7 @@ function RequestDetails() {
 
   const formInitialData: RequestFormInitialData = {
     requesterName: r.requester_name,
+    requesterUserId: r.requester_id,
     vehicleId: r.vehicle_id,
     vehicleName: r.vehicle_name,
     vehicleChoice:

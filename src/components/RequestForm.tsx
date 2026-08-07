@@ -66,12 +66,14 @@ export interface ProjectInput {
 export interface MemberInput {
   memberUserId?: string | null;
   externalPersonId?: string | null;
+  isRequester?: boolean;
   member_name: string;
   department: string;
 }
 
 export interface RequestFormInitialData {
   requesterName: string;
+  requesterUserId?: string | null;
   vehicleId?: string | null;
   vehicleName: string;
   vehicleChoice?: VehicleChoice;
@@ -108,6 +110,7 @@ const HIRE_VEHICLE_SELECT_VALUE = "__hire_vehicle__";
 const ONLINE_RIDE_SELECT_VALUE = "__online_ride_booking__";
 const CAR_HIRE_NAME = "Car hire";
 const ONLINE_RIDE_NAME = "Online ride booking";
+const REQUESTER_DEPARTMENT = "Requester";
 const CAR_HIRE_NAMES = new Set(["car hire", "hire vehicle"]);
 const ONLINE_RIDE_NAMES = new Set([
   "online ride booking",
@@ -154,6 +157,7 @@ const EMPTY_PROJECT: ProjectInput = {
 const EMPTY_MEMBER: MemberInput = {
   memberUserId: null,
   externalPersonId: null,
+  isRequester: false,
   member_name: "",
   department: "",
 };
@@ -182,7 +186,7 @@ interface PersistedRequestFormData {
   overnightDays: number | "";
 }
 
-const REQUEST_FORM_DRAFT_VERSION = 5;
+const REQUEST_FORM_DRAFT_VERSION = 6;
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -283,6 +287,75 @@ function memberInputKey(member: MemberInput) {
   return null;
 }
 
+function requesterMemberInput(requesterName: string, requesterUserId: string | null): MemberInput {
+  return {
+    memberUserId: requesterUserId,
+    externalPersonId: null,
+    isRequester: true,
+    member_name: requesterName.trim(),
+    department: REQUESTER_DEPARTMENT,
+  };
+}
+
+function isEmptyMember(member: MemberInput) {
+  return !memberInputKey(member) && !member.member_name.trim() && !member.department.trim();
+}
+
+function isRequesterMember(
+  member: MemberInput,
+  requesterName: string,
+  requesterUserId: string | null,
+) {
+  if (member.isRequester) return true;
+  if (requesterUserId && member.memberUserId === requesterUserId) return true;
+  return (
+    !memberInputKey(member) &&
+    Boolean(requesterName.trim()) &&
+    member.member_name.trim().toLowerCase() === requesterName.trim().toLowerCase()
+  );
+}
+
+function syncRequesterMember(
+  currentMembers: MemberInput[],
+  requesterName: string,
+  requesterUserId: string | null,
+) {
+  const trimmedRequesterName = requesterName.trim();
+  if (!trimmedRequesterName) return currentMembers;
+
+  const requesterMember = requesterMemberInput(trimmedRequesterName, requesterUserId);
+  let requesterInserted = false;
+  let changed = false;
+  const nextMembers: MemberInput[] = [];
+
+  for (const member of currentMembers) {
+    const requesterCandidate = isRequesterMember(member, trimmedRequesterName, requesterUserId);
+    const singleEmptyRow = currentMembers.length === 1 && isEmptyMember(member);
+
+    if (requesterCandidate || singleEmptyRow) {
+      if (!requesterInserted) {
+        nextMembers.push(requesterMember);
+        requesterInserted = true;
+      }
+      changed = true;
+      continue;
+    }
+
+    nextMembers.push(member);
+  }
+
+  if (!requesterInserted) {
+    nextMembers.unshift(requesterMember);
+    changed = true;
+  }
+
+  if (!changed && nextMembers.length === currentMembers.length) {
+    return currentMembers;
+  }
+
+  return nextMembers;
+}
+
 function memberRoleLabel(role: string | null | undefined) {
   if (role === "driver") return "Driver";
   if (role === "member") return "Manual member";
@@ -302,6 +375,7 @@ export function RequestForm({
 }: RequestFormProps) {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const requesterUserId = initialData?.requesterUserId ?? user?.id ?? null;
   const inferredInitialVehicleChoice: VehicleChoice =
     initialData?.vehicleChoice ??
     (initialData?.vehicleName && isOnlineRideName(initialData.vehicleName)
@@ -431,6 +505,12 @@ export function RequestForm({
       setRequesterName(profile.full_name);
     }
   }, [mode, profile, requesterName]);
+
+  useEffect(() => {
+    setMembers((currentMembers) =>
+      syncRequesterMember(currentMembers, requesterName, requesterUserId),
+    );
+  }, [requesterName, requesterUserId]);
 
   useEffect(() => {
     if (!settings || restoredDraft) return;
@@ -1281,110 +1361,155 @@ export function RequestForm({
 
           {step === 2 && (
             <div className="space-y-4">
-              {members.map((m, i) => (
-                <div key={i} className="space-y-3 rounded-md border bg-muted/20 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-semibold">Member {i + 1}</div>
-                      <p className="text-xs text-muted-foreground">Person joining the site visit</p>
-                    </div>
-                    {members.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setMembers(members.filter((_, idx) => idx !== i))}
-                        aria-label={`Remove member ${i + 1}`}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label>Member or driver (optional)</Label>
-                      <Select
-                        value={memberInputKey(m) ?? undefined}
-                        onValueChange={(value) => handleMemberSelect(i, value)}
-                        disabled={!dateRangeIsValid || membersLoading || !memberSchemaReady}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={memberSelectPlaceholder} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {memberOptions.map((member) => {
-                            const availabilityStatus = memberAvailabilityStatus(member);
-                            const optionKey = memberAvailabilityKey(member);
-                            const alreadySelected =
-                              selectedMemberKeys.includes(optionKey) &&
-                              memberInputKey(m) !== optionKey;
-                            const availableDetail = [
-                              memberRoleLabel(member.member_role),
-                              member.member_department,
-                              member.member_email,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ");
-
-                            return (
-                              <SelectItem
-                                key={optionKey}
-                                value={optionKey}
-                                disabled={member.is_taken || alreadySelected}
-                              >
-                                <span className="flex w-full items-center justify-between gap-3">
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate">{member.member_name}</span>
-                                    <span className="block truncate text-[11px] text-muted-foreground">
-                                      {member.is_taken
-                                        ? memberAvailabilityDetail(member)
-                                        : alreadySelected
-                                          ? "Already selected on this request"
-                                          : availableDetail}
-                                    </span>
-                                  </span>
-                                  <span
-                                    className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-                                      alreadySelected
-                                        ? "bg-muted text-muted-foreground"
-                                        : memberAvailabilityBadgeClass(availabilityStatus)
-                                    }`}
-                                  >
-                                    {alreadySelected
-                                      ? "Selected"
-                                      : memberAvailabilityStatusLabel(availabilityStatus)}
-                                  </span>
-                                </span>
-                              </SelectItem>
-                            );
-                          })}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Member name</Label>
-                      <Input
-                        value={m.member_name}
-                        onChange={(e) =>
-                          updateMember(i, {
-                            memberUserId: null,
-                            externalPersonId: null,
-                            member_name: e.target.value,
-                          })
-                        }
-                        placeholder="Type a one-off name if not in the list"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Department (optional)</Label>
-                      <Input
-                        value={m.department}
-                        onChange={(e) => updateMember(i, { department: e.target.value })}
-                      />
-                    </div>
-                  </div>
+              <div className="rounded-md border border-accent/30 bg-accent/10 p-3 text-sm">
+                <div className="font-semibold">Requester is automatically included</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  Update the requester name in Basics. Add only the other members, drivers, or
+                  guests here.
                 </div>
-              ))}
+              </div>
+              {members.map((m, i) => {
+                const lockedRequester = Boolean(m.isRequester);
+
+                return (
+                  <div
+                    key={memberInputKey(m) ?? `member-${i}`}
+                    className={
+                      lockedRequester
+                        ? "space-y-3 rounded-md border border-accent/35 bg-accent/10 p-4"
+                        : "space-y-3 rounded-md border bg-muted/20 p-4"
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="text-sm font-semibold">
+                            {lockedRequester ? "Requester" : `Member ${i + 1}`}
+                          </div>
+                          {lockedRequester && (
+                            <span className="rounded-md bg-accent/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent">
+                              Automatic
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {lockedRequester
+                            ? "Included in the visit team and cost calculations."
+                            : "Person joining the site visit"}
+                        </p>
+                      </div>
+                      {members.length > 1 && !lockedRequester && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setMembers(members.filter((_, idx) => idx !== i))}
+                          aria-label={`Remove member ${i + 1}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label>
+                          {lockedRequester ? "Member source" : "Member or driver (optional)"}
+                        </Label>
+                        {lockedRequester ? (
+                          <div className="rounded-md border bg-background px-3 py-2 text-sm">
+                            <div className="font-medium">{m.member_name || "Requester"}</div>
+                            <div className="text-xs text-muted-foreground">
+                              Added from the request owner
+                            </div>
+                          </div>
+                        ) : (
+                          <Select
+                            value={memberInputKey(m) ?? undefined}
+                            onValueChange={(value) => handleMemberSelect(i, value)}
+                            disabled={!dateRangeIsValid || membersLoading || !memberSchemaReady}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder={memberSelectPlaceholder} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {memberOptions.map((member) => {
+                                const availabilityStatus = memberAvailabilityStatus(member);
+                                const optionKey = memberAvailabilityKey(member);
+                                const alreadySelected =
+                                  selectedMemberKeys.includes(optionKey) &&
+                                  memberInputKey(m) !== optionKey;
+                                const availableDetail = [
+                                  memberRoleLabel(member.member_role),
+                                  member.member_department,
+                                  member.member_email,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ");
+
+                                return (
+                                  <SelectItem
+                                    key={optionKey}
+                                    value={optionKey}
+                                    disabled={member.is_taken || alreadySelected}
+                                  >
+                                    <span className="flex w-full items-center justify-between gap-3">
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block truncate">{member.member_name}</span>
+                                        <span className="block truncate text-[11px] text-muted-foreground">
+                                          {member.is_taken
+                                            ? memberAvailabilityDetail(member)
+                                            : alreadySelected
+                                              ? "Already selected on this request"
+                                              : availableDetail}
+                                        </span>
+                                      </span>
+                                      <span
+                                        className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+                                          alreadySelected
+                                            ? "bg-muted text-muted-foreground"
+                                            : memberAvailabilityBadgeClass(availabilityStatus)
+                                        }`}
+                                      >
+                                        {alreadySelected
+                                          ? "Selected"
+                                          : memberAvailabilityStatusLabel(availabilityStatus)}
+                                      </span>
+                                    </span>
+                                  </SelectItem>
+                                );
+                              })}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Member name</Label>
+                        <Input
+                          value={m.member_name}
+                          onChange={(e) =>
+                            updateMember(i, {
+                              memberUserId: null,
+                              externalPersonId: null,
+                              isRequester: false,
+                              member_name: e.target.value,
+                            })
+                          }
+                          readOnly={lockedRequester}
+                          placeholder="Type a one-off name if not in the list"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>Department (optional)</Label>
+                        <Input
+                          value={m.department}
+                          onChange={(e) => updateMember(i, { department: e.target.value })}
+                          readOnly={lockedRequester}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
               {dateRangeIsValid && membersReady && (
                 <p className="text-xs text-muted-foreground">
                   {!memberSchemaReady

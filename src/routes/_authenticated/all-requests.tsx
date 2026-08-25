@@ -76,17 +76,22 @@ function AllRequests() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="border-b pb-4">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Approval Requests</h1>
-        <p className="text-sm text-muted-foreground">
-          Review, edit, delete, and approve site visit requests
-        </p>
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-md border bg-card shadow-sm shadow-slate-950/5">
+        <div className="border-l-4 border-primary p-4 sm:p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Admin review
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Approval Requests</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review, edit, delete, and approve site visit requests
+          </p>
+        </div>
       </div>
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
       ) : (data ?? []).length === 0 ? (
-        <Card>
+        <Card className="shadow-sm shadow-slate-950/5">
           <CardContent className="py-14 text-center">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <Inbox className="h-6 w-6" />
@@ -147,7 +152,10 @@ function ApprovalRequestList({
     <>
       <div className="grid gap-3 md:hidden">
         {rows.map((r) => (
-          <Card key={r.id} className="overflow-hidden">
+          <Card
+            key={r.id}
+            className="overflow-hidden shadow-sm shadow-slate-950/5 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"
+          >
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -157,7 +165,7 @@ function ApprovalRequestList({
                 <StatusBadge status={r.status} />
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-md bg-muted/45 p-3 text-xs">
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-md border bg-background p-3 text-xs">
                 <div>
                   <div className="text-muted-foreground">Visit period</div>
                   <div className="font-medium">
@@ -194,7 +202,7 @@ function ApprovalRequestList({
       </div>
 
       <div className="hidden md:block">
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
           <CardContent className="p-0">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">

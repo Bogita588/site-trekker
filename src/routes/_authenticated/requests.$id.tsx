@@ -142,7 +142,9 @@ function RequestDetails() {
   const canShare = r.status !== "draft";
   const fuelType = r.fuel_type === "petrol" ? "petrol" : "diesel";
   const isOnlineRideBooking = r.vehicle_choice === "online";
+  const transportBookingCost = Number(r.hire_vehicle_cost);
   const selectedFuelRate = Number(r.fuel_rate);
+  const primaryCounty = data.projects.find((project) => project.county)?.county ?? "No county";
   const breakfastServings = mealServingsFromCost(
     r.breakfast_servings,
     r.breakfast_cost,
@@ -393,62 +395,80 @@ function RequestDetails() {
         Back
       </Button>
 
-      <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Site visit request
-          </p>
-          <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">
-            Request #{r.id.slice(0, 8)}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Submitted {formatDate(r.created_at)}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => downloadVisitReport(reportRequest)}
-                className="flex-1 sm:flex-none"
-              >
-                <FileDown className="h-4 w-4 mr-2" />
-                Download PDF
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteOpen(true)}
-                className="flex-1 sm:flex-none"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                Delete
-              </Button>
-            </>
-          )}
-          {canEdit && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setEditing(true)}
-              className="flex-1 sm:flex-none"
-            >
-              <Pencil className="h-4 w-4 mr-2" />
-              Edit request
-            </Button>
-          )}
-          <StatusBadge status={r.status} />
+      <div className="overflow-hidden rounded-md border bg-card shadow-sm shadow-slate-950/5">
+        <div className="border-l-4 border-primary p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Site visit request
+              </p>
+              <h1 className="mt-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">
+                Request #{r.id.slice(0, 8)}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Submitted {formatDate(r.created_at)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {isAdmin && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => downloadVisitReport(reportRequest)}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <FileDown className="h-4 w-4 mr-2" />
+                    Download PDF
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteOpen(true)}
+                    className="flex-1 sm:flex-none"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                </>
+              )}
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditing(true)}
+                  className="flex-1 sm:flex-none"
+                >
+                  <Pencil className="h-4 w-4 mr-2" />
+                  Edit request
+                </Button>
+              )}
+              <StatusBadge status={r.status} />
+            </div>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryTile label="County" value={primaryCounty} />
+            <SummaryTile
+              label="Team"
+              value={`${data.team.length} member${data.team.length === 1 ? "" : "s"}`}
+            />
+            <SummaryTile
+              label="Visit period"
+              value={`${formatDate(r.start_date)} - ${formatDate(r.end_date)}`}
+            />
+            <SummaryTile label="Total budget" value={formatKES(r.total_cost)} emphasis />
+          </div>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="overflow-hidden">
-          <CardHeader className="border-b bg-muted/20">
+        <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+          <CardHeader className="border-b bg-card">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
                 <CalendarDays className="h-5 w-5" />
               </div>
               <CardTitle className="text-base">Basics</CardTitle>
@@ -464,10 +484,10 @@ function RequestDetails() {
           </CardContent>
         </Card>
 
-        <Card className="overflow-hidden">
-          <CardHeader className="border-b bg-muted/20">
+        <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+          <CardHeader className="border-b bg-card">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15 text-accent">
+              <div className="flex h-10 w-10 items-center justify-center rounded-md border border-accent/20 bg-accent/15 text-accent">
                 <ReceiptText className="h-5 w-5" />
               </div>
               <CardTitle className="text-base">Cost breakdown</CardTitle>
@@ -477,7 +497,7 @@ function RequestDetails() {
             {isOnlineRideBooking ? (
               <>
                 <Row label="Fuel" value="Excluded" />
-                <Row label="Online ride fare" value="Excluded until receipt" />
+                <Row label="Online ride fare" value={formatKES(transportBookingCost)} />
               </>
             ) : (
               <Row
@@ -485,8 +505,8 @@ function RequestDetails() {
                 value={formatKES(r.fuel_cost)}
               />
             )}
-            {Number(r.hire_vehicle_cost) > 0 && (
-              <Row label="Car hire" value={formatKES(r.hire_vehicle_cost)} />
+            {!isOnlineRideBooking && transportBookingCost > 0 && (
+              <Row label="Car hire" value={formatKES(transportBookingCost)} />
             )}
             <Row label="Accommodation" value={formatKES(r.accommodation_cost)} />
             <Row
@@ -506,10 +526,10 @@ function RequestDetails() {
         </Card>
       </div>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-muted/20">
+      <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
               <MapPin className="h-5 w-5" />
             </div>
             <CardTitle className="text-base">Projects ({data.projects.length})</CardTitle>
@@ -517,7 +537,7 @@ function RequestDetails() {
         </CardHeader>
         <CardContent className="space-y-2">
           {data.projects.map((p) => (
-            <div key={p.id} className="rounded-md border bg-muted/25 p-3">
+            <div key={p.id} className="rounded-md border bg-background p-3 shadow-sm">
               <div className="font-medium">{p.project_name}</div>
               <div className="text-xs text-muted-foreground mt-1">
                 {[p.region, p.county, p.stage].filter(Boolean).join(" / ") || "—"} ·{" "}
@@ -532,10 +552,10 @@ function RequestDetails() {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-muted/20">
+      <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/15 text-accent">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-accent/20 bg-accent/15 text-accent">
               <UsersRound className="h-5 w-5" />
             </div>
             <CardTitle className="text-base">Team ({data.team.length})</CardTitle>
@@ -543,7 +563,7 @@ function RequestDetails() {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {data.team.map((m) => (
-            <div key={m.id} className="rounded-md border bg-muted/25 p-3">
+            <div key={m.id} className="rounded-md border bg-background p-3 shadow-sm">
               <div className="font-medium">{m.member_name}</div>
               {m.department && <div className="text-xs text-muted-foreground">{m.department}</div>}
             </div>
@@ -551,10 +571,10 @@ function RequestDetails() {
         </CardContent>
       </Card>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-muted/20">
+      <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
               <Share2 className="h-5 w-5" />
             </div>
             <CardTitle className="text-base">Share</CardTitle>
@@ -603,8 +623,8 @@ function RequestDetails() {
       </Card>
 
       {r.approval_comment && (
-        <Card className="overflow-hidden">
-          <CardHeader className="border-b bg-muted/20">
+        <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+          <CardHeader className="border-b bg-card">
             <CardTitle className="text-base">Approval comment</CardTitle>
           </CardHeader>
           <CardContent className="text-sm">{r.approval_comment}</CardContent>
@@ -612,8 +632,8 @@ function RequestDetails() {
       )}
 
       {canAct && (
-        <Card className="overflow-hidden">
-          <CardHeader className="border-b bg-muted/20">
+        <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+          <CardHeader className="border-b bg-card">
             <CardTitle className="text-base">Approval</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -681,6 +701,29 @@ function RequestDetails() {
   );
 }
 
+function SummaryTile({
+  emphasis,
+  label,
+  value,
+}: {
+  emphasis?: boolean;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="min-w-0 rounded-md border bg-background px-3 py-2 shadow-sm">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={`mt-1 truncate text-sm font-semibold ${emphasis ? "text-primary" : "text-foreground"}`}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
 function Row({
   label,
   value,
@@ -691,7 +734,7 @@ function Row({
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5">
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/35">
       <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
         {Icon && <Icon className="h-4 w-4 shrink-0 text-primary" />}
         <span className="truncate">{label}</span>

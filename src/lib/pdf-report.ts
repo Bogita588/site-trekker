@@ -169,6 +169,7 @@ function downloadPdf(filename: string, lines: PdfLine[]) {
 
 function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
   const isOnlineRideBooking = request.vehicle_choice === "online";
+  const transportBookingCost = Number(request.hire_vehicle_cost ?? 0);
   const lines: PdfLine[] = [
     { text: "Pleng Limited", size: 20, bold: true, gap: 5 },
     { text: "Site Visit Business Report", size: 14, bold: true, gap: 8 },
@@ -211,7 +212,7 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
     { text: "Cost Summary", size: 13, bold: true, gap: 6 },
     { text: `Total kilometres: ${Number(request.total_km).toLocaleString("en-KE")} KM` },
     ...(isOnlineRideBooking
-      ? [{ text: "Fuel: Excluded" }, { text: "Online ride fare: Excluded until receipt" }]
+      ? [{ text: "Fuel: Excluded" }, { text: `Online ride fare: ${money(transportBookingCost)}` }]
       : [
           {
             text: `Fuel (${request.fuel_type ?? "diesel"}): ${Number(request.fuel_litres).toFixed(
@@ -219,8 +220,8 @@ function visitLines(request: VisitReportRequest, title: string): PdfLine[] {
             )} L - ${money(request.fuel_cost)}`,
           },
         ]),
-    ...(Number(request.hire_vehicle_cost ?? 0) > 0
-      ? [{ text: `Car hire: ${money(request.hire_vehicle_cost)}` }]
+    ...(!isOnlineRideBooking && transportBookingCost > 0
+      ? [{ text: `Car hire: ${money(transportBookingCost)}` }]
       : []),
     {
       text: `Accommodation: ${request.accommodation_days} overnight(s) - ${money(request.accommodation_cost)}`,

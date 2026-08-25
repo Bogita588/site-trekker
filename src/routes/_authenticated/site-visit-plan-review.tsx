@@ -186,22 +186,29 @@ function SiteVisitPlanReview() {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Combined Site Visit Review
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Applied planning suggestions are reviewed here before requesters are informed.
-          </p>
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-md border bg-card shadow-sm shadow-slate-950/5">
+        <div className="border-l-4 border-primary p-4 sm:p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Applied planning
+              </p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                Combined Site Visit Review
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Applied planning suggestions are reviewed here before requesters are informed.
+              </p>
+            </div>
+            <Button asChild variant="outline">
+              <Link to="/site-visit-applications">
+                <GitMerge className="mr-2 h-4 w-4" />
+                Back to Planning
+              </Link>
+            </Button>
+          </div>
         </div>
-        <Button asChild variant="outline">
-          <Link to="/site-visit-applications">
-            <GitMerge className="mr-2 h-4 w-4" />
-            Back to Planning
-          </Link>
-        </Button>
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
@@ -215,8 +222,8 @@ function SiteVisitPlanReview() {
         />
       </div>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-muted/20">
+      <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card">
           <CardTitle className="flex items-center gap-2 text-base">
             <ClipboardCheck className="h-4 w-4" />
             Applied Combination Table
@@ -286,7 +293,10 @@ function SiteVisitPlanReview() {
                         <td className="p-3">
                           <div className="space-y-2">
                             {group.rows.map((row) => (
-                              <div key={row.id} className="rounded-md bg-muted/45 p-3">
+                              <div
+                                key={row.id}
+                                className="rounded-md border bg-background p-3 shadow-sm"
+                              >
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                   <div className="min-w-0">
                                     <div className="font-medium">{row.requester_name}</div>
@@ -419,9 +429,9 @@ function SiteVisitPlanReview() {
 
 function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <Card>
+    <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
       <CardContent className="flex items-center gap-3 p-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <div className="flex h-10 w-10 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </div>
         <div>

@@ -761,7 +761,8 @@ export function RequestForm({
   const fuelCost = useMemo(() => fuelLitres * selectedFuelRate, [fuelLitres, selectedFuelRate]);
   const requestFuelLitres = onlineRideBooking ? 0 : fuelLitres;
   const requestFuelCost = onlineRideBooking ? 0 : fuelCost;
-  const requestHireVehicleCost = vehicleChoice === "hire" ? hireVehicleCostValue : 0;
+  const requestHireVehicleCost =
+    vehicleChoice === "hire" || onlineRideBooking ? hireVehicleCostValue : 0;
   const visitDays = useMemo(
     () => Math.max(1, daysBetween(startDate, endDate)),
     [startDate, endDate],
@@ -789,8 +790,12 @@ export function RequestForm({
       if (!startDate || !endDate) return "Start and end dates are required";
       if (new Date(startDate) > new Date(endDate)) return "Start date cannot be after end date";
       if (!vehiclesReady) return "Vehicle availability is still loading";
-      if (vehicleChoice === "hire") {
-        if (hireVehicleCostValue <= 0) return "Car hire price is required";
+      if (vehicleChoice === "hire" || onlineRideBooking) {
+        if (hireVehicleCostValue <= 0) {
+          return onlineRideBooking
+            ? "Online ride booking price is required"
+            : "Car hire price is required";
+        }
       } else if (vehicleChoice === "company") {
         if (!vehicleId) return "Select an available vehicle";
         if (selectedCompanyVehicleIsUnavailable) {
@@ -1058,36 +1063,61 @@ export function RequestForm({
   const CurrentStepIcon = STEP_ICONS[step] ?? ClipboardList;
 
   return (
-    <div className="space-y-5">
-      <div className="border-b pb-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-          {mode === "edit" ? "Request review update" : "Draft request"}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {mode === "edit" ? "Edit Site Visit Request" : "New Site Visit Request"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Step {step + 1} of {STEPS.length}: {STEPS[step]}
-        </p>
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-md border bg-card shadow-sm shadow-slate-950/5">
+        <div className="border-l-4 border-primary p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                {mode === "edit" ? "Request review update" : "Draft request"}
+              </p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                {mode === "edit" ? "Edit Site Visit Request" : "New Site Visit Request"}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Step {step + 1} of {STEPS.length}: {STEPS[step]}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs sm:min-w-64">
+              <div className="rounded-md border bg-background px-3 py-2">
+                <div className="text-muted-foreground">Visit period</div>
+                <div className="mt-1 font-semibold">
+                  {startDate && endDate
+                    ? `${visitDays} day${visitDays === 1 ? "" : "s"}`
+                    : "Not set"}
+                </div>
+              </div>
+              <div className="rounded-md border bg-background px-3 py-2">
+                <div className="text-muted-foreground">Estimated total</div>
+                <div className="mt-1 font-semibold text-primary">{formatKES(grandTotal)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div
-        className={`rounded-md border px-4 py-3 text-sm ${
+        className={`relative overflow-hidden rounded-md border bg-card p-4 text-sm shadow-sm shadow-slate-950/5 ${
           applicationsOpen
-            ? "border-accent/35 bg-accent/10 text-foreground"
-            : "border-warning/35 bg-warning/10 text-foreground"
+            ? "border-accent/35 text-foreground"
+            : "border-warning/35 text-foreground"
         }`}
       >
-        <div className="font-semibold">
-          {applicationsOpen ? "Application window open" : "Application window closed"}
+        <div
+          className={`absolute inset-y-0 left-0 w-1 ${applicationsOpen ? "bg-accent" : "bg-warning"}`}
+        />
+        <div className="pl-2">
+          <div className="font-semibold">
+            {applicationsOpen ? "Application window open" : "Application window closed"}
+          </div>
+          <div className="mt-0.5 text-foreground/70">{applicationWindowDetail}</div>
         </div>
-        <div className="mt-0.5 text-foreground/70">{applicationWindowDetail}</div>
       </div>
 
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-muted/20">
+      <Card className="overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
               <CurrentStepIcon className="h-5 w-5" />
             </div>
             <div>
@@ -1107,9 +1137,9 @@ export function RequestForm({
               return (
                 <div
                   key={name}
-                  className={`flex min-h-12 items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold transition-colors sm:flex-col sm:gap-1 ${
+                  className={`flex min-h-12 min-w-0 items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-semibold shadow-sm transition-colors sm:flex-col sm:gap-1 ${
                     active
-                      ? "border-primary bg-primary/10 text-primary"
+                      ? "border-primary bg-primary text-primary-foreground shadow-primary/20"
                       : done
                         ? "border-accent/40 bg-accent/10 text-accent"
                         : "border-border bg-background text-muted-foreground"
@@ -1227,9 +1257,13 @@ export function RequestForm({
                     </p>
                   )}
                 </div>
-                {vehicleChoice === "hire" && (
+                {(vehicleChoice === "hire" || onlineRideBooking) && (
                   <div className="space-y-2 sm:col-span-2">
-                    <Label>Car hire price (KES)</Label>
+                    <Label>
+                      {onlineRideBooking
+                        ? "Online ride booking price (KES)"
+                        : "Car hire price (KES)"}
+                    </Label>
                     <Input
                       type="number"
                       min={0}
@@ -1247,7 +1281,7 @@ export function RequestForm({
           {step === 1 && (
             <div className="space-y-4">
               {projects.map((p, i) => (
-                <div key={i} className="space-y-3 rounded-md border bg-muted/20 p-4">
+                <div key={i} className="space-y-3 rounded-md border bg-card p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-sm font-semibold">Project {i + 1}</div>
@@ -1330,7 +1364,7 @@ export function RequestForm({
                   </div>
                 </div>
               ))}
-              <div className="rounded-md border bg-background p-4">
+              <div className="rounded-md border bg-card p-4 shadow-sm">
                 <div className="space-y-2">
                   <Label>
                     {onlineRideBooking
@@ -1376,8 +1410,8 @@ export function RequestForm({
                     key={memberInputKey(m) ?? `member-${i}`}
                     className={
                       lockedRequester
-                        ? "space-y-3 rounded-md border border-accent/35 bg-accent/10 p-4"
-                        : "space-y-3 rounded-md border bg-muted/20 p-4"
+                        ? "space-y-3 rounded-md border border-accent/35 bg-accent/10 p-4 shadow-sm"
+                        : "space-y-3 rounded-md border bg-card p-4 shadow-sm"
                     }
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -1555,7 +1589,7 @@ export function RequestForm({
 
           {step === 3 && (
             <div className="space-y-5">
-              <div className="grid gap-4 rounded-md border bg-muted/20 p-4 md:grid-cols-2">
+              <div className="grid gap-4 rounded-md border bg-card p-4 shadow-sm md:grid-cols-2">
                 {!onlineRideBooking && (
                   <>
                     <div className="space-y-1.5">
@@ -1674,11 +1708,11 @@ export function RequestForm({
               <ReviewSection title="Basics">
                 <Row label="Requester" value={requesterName} />
                 <Row label="Vehicle" value={vehicleName} />
-                {vehicleChoice === "hire" && (
-                  <Row label="Car hire price" value={formatKES(hireVehicleCostValue)} />
-                )}
-                {onlineRideBooking && (
-                  <Row label="Online ride fare" value="Excluded until receipt" />
+                {(vehicleChoice === "hire" || onlineRideBooking) && (
+                  <Row
+                    label={onlineRideBooking ? "Online ride fare" : "Car hire price"}
+                    value={formatKES(requestHireVehicleCost)}
+                  />
                 )}
                 <Row
                   label="Dates"
@@ -1831,7 +1865,7 @@ function RateField({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/35">
       <span className="min-w-0 truncate text-muted-foreground">{label}</span>
       <span className="shrink-0 font-semibold text-right">{value}</span>
     </div>
@@ -1840,7 +1874,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function ReviewSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-md border bg-muted/20 p-3">
+    <div className="rounded-md border bg-card p-3 shadow-sm">
       <div className="mb-2 text-sm font-semibold">{title}</div>
       <div className="space-y-2">{children}</div>
     </div>
@@ -1885,8 +1919,13 @@ function CostSummary({
   totalKm: number;
 }) {
   return (
-    <div className="space-y-2 rounded-md border bg-background p-4">
-      <div className="mb-2 font-semibold">Cost breakdown</div>
+    <div className="space-y-2 rounded-md border bg-card p-4 shadow-sm shadow-slate-950/5">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="font-semibold">Cost breakdown</div>
+        <div className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+          {formatKES(grandTotal)}
+        </div>
+      </div>
       {fuelExcluded ? (
         <Row label="Fuel" value="Excluded" />
       ) : (
@@ -1895,8 +1934,10 @@ function CostSummary({
           value={formatKES(fuelCost)}
         />
       )}
-      {onlineRideBooking && <Row label="Online ride fare" value="Excluded until receipt" />}
-      {hireVehicleCost > 0 && <Row label="Car hire" value={formatKES(hireVehicleCost)} />}
+      {onlineRideBooking && <Row label="Online ride fare" value={formatKES(hireVehicleCost)} />}
+      {!onlineRideBooking && hireVehicleCost > 0 && (
+        <Row label="Car hire" value={formatKES(hireVehicleCost)} />
+      )}
       <Row
         label={`Accommodation (${overnightDays} overnight x ${teamSize})`}
         value={formatKES(accomCost)}
@@ -1910,9 +1951,9 @@ function CostSummary({
         value={formatKES(lunchCost)}
       />
       <Separator className="my-2" />
-      <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 text-base font-bold">
+      <div className="flex items-center justify-between rounded-md bg-primary px-3 py-2 text-base font-bold text-primary-foreground shadow-sm shadow-primary/20">
         <span>Grand total</span>
-        <span className="text-primary">{formatKES(grandTotal)}</span>
+        <span>{formatKES(grandTotal)}</span>
       </div>
     </div>
   );

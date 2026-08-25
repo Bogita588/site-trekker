@@ -239,22 +239,29 @@ function SiteVisitApplications() {
   }
 
   return (
-    <div className="max-w-full min-w-0 space-y-5 overflow-x-hidden">
-      <div className="flex min-w-0 flex-col gap-3 border-b pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
-            Site Visit Applications
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            Admin planning for county grouping, calendar conflicts, cost, and member overlaps
-          </p>
+    <div className="max-w-full min-w-0 space-y-6 overflow-x-hidden">
+      <div className="overflow-hidden rounded-md border bg-card shadow-sm shadow-slate-950/5">
+        <div className="border-l-4 border-primary p-4 sm:p-5">
+          <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Planning workspace
+              </p>
+              <h1 className="mt-1 break-words text-2xl font-bold tracking-tight sm:text-3xl">
+                Site Visit Applications
+              </h1>
+              <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                Admin planning for county grouping, calendar conflicts, cost, and member overlaps
+              </p>
+            </div>
+            <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
+              <Link to="/site-visit-plan-review">
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                <span className="truncate">Review applied combinations</span>
+              </Link>
+            </Button>
+          </div>
         </div>
-        <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
-          <Link to="/site-visit-plan-review">
-            <ClipboardCheck className="mr-2 h-4 w-4" />
-            <span className="truncate">Review applied combinations</span>
-          </Link>
-        </Button>
       </div>
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -268,8 +275,8 @@ function SiteVisitApplications() {
         <Metric icon={UsersRound} label="Clashes" value={String(overlapRowCount)} />
       </div>
 
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader className="border-b bg-muted/20 pb-4">
+      <Card className="min-w-0 overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card pb-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <GitMerge className="h-4 w-4" />
             Optimization Groups
@@ -298,8 +305,8 @@ function SiteVisitApplications() {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader className="border-b bg-muted/20 pb-4">
+      <Card className="min-w-0 overflow-hidden shadow-sm shadow-slate-950/5">
+        <CardHeader className="border-b bg-card pb-4">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <CardTitle className="text-base">Applications</CardTitle>
@@ -506,9 +513,9 @@ function SiteVisitApplications() {
 
 function Metric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <Card className="min-w-0">
+    <Card className="min-w-0 overflow-hidden shadow-sm shadow-slate-950/5">
       <CardContent className="flex min-w-0 items-center gap-3 p-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+        <div className="flex h-10 w-10 items-center justify-center rounded-md border border-primary/15 bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0">
@@ -535,7 +542,7 @@ function OptimizationGroupCard({
   const reasons = optimizationReasons(group);
 
   return (
-    <div className="rounded-md border bg-background p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md">
+    <div className="rounded-md border bg-card p-4 shadow-sm shadow-slate-950/5 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="break-words text-base font-semibold">{groupTitle(group)}</div>
@@ -578,7 +585,7 @@ function OptimizationGroupCard({
         )}
       </div>
 
-      <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3">
+      <div className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3 shadow-sm">
         <div className="text-xs font-semibold uppercase tracking-wide text-primary">
           Automated suggestion
         </div>
@@ -596,7 +603,7 @@ function OptimizationGroupCard({
         </div>
         <div className="mt-2 space-y-2">
           {group.rows.map((row) => (
-            <div key={row.id} className="rounded-md bg-muted/45 p-3">
+            <div key={row.id} className="rounded-md border bg-background p-3 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-medium">{row.requester_name}</div>
@@ -624,7 +631,7 @@ function OptimizationGroupCard({
         </div>
       </div>
 
-      <div className="mt-3 rounded-md border bg-background p-3">
+      <div className="mt-3 rounded-md border bg-background p-3 shadow-sm">
         <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Combined members
         </div>
@@ -670,7 +677,7 @@ function ApplicationPlanningCard({
   saving: boolean;
 }) {
   return (
-    <div className="rounded-md border bg-background p-4 shadow-sm">
+    <div className="rounded-md border bg-card p-4 shadow-sm shadow-slate-950/5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -785,7 +792,7 @@ function CompactDetail({
   value: string;
 }) {
   return (
-    <div className="min-w-0 rounded-md border bg-muted/20 p-3">
+    <div className="min-w-0 rounded-md border bg-background p-3 shadow-sm">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>

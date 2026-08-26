@@ -27,7 +27,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { formatDate, formatKES } from "@/lib/format";
 import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/site-visit-applications")({
   head: () => ({ meta: [{ title: "Site Visit Planning" }] }),
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/_authenticated/site-visit-applications")(
 });
 
 type PlanningStatus = "unplanned" | "combine" | "scheduled" | "deferred" | "conflict" | "completed";
+type TransportChoice = "company" | "hire" | "online";
 
 type SiteVisitProject = Pick<
   Tables<"site_visit_projects">,
@@ -52,10 +53,12 @@ type ApplicationRow = Tables<"site_visit_requests"> & {
 };
 
 type PlanningEdit = {
+  hire_vehicle_cost: number | "";
   planned_visit_date: string;
   planning_group_key: string;
   planning_notes: string;
   planning_status: PlanningStatus;
+  vehicle_choice: TransportChoice;
 };
 
 type OptimizationGroup = {
@@ -83,6 +86,8 @@ const PLANNING_STATUSES: PlanningStatus[] = [
   "conflict",
   "completed",
 ];
+const CAR_HIRE_NAME = "Car hire";
+const ONLINE_RIDE_NAME = "Online ride booking";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -208,10 +213,17 @@ function SiteVisitApplications() {
 
   const savePlanning = async (row: ApplicationRow) => {
     const edit = edits[row.id] ?? editFromRow(row);
+    const transportResult = transportUpdateFromEdit(row, edit);
+    if ("error" in transportResult) {
+      toast.error(transportResult.error);
+      return;
+    }
+
     setSavingId(row.id);
     const { error } = await supabase
       .from("site_visit_requests")
       .update({
+        ...transportResult.update,
         optimized_at: new Date().toISOString(),
         optimized_by: user?.id ?? null,
         planned_visit_date: edit.planned_visit_date || null,
@@ -448,6 +460,38 @@ function SiteVisitApplications() {
                             <div className="font-semibold">{formatKES(row.total_cost)}</div>
                             <div className="mt-1 text-xs text-muted-foreground">
                               {row.total_km} km
+                            </div>
+                            <div className="mt-3 grid gap-2">
+                              <TransportChoiceSelect
+                                value={edit.vehicle_choice}
+                                currentHasCompanyVehicle={Boolean(row.vehicle_id)}
+                                onChange={(vehicle_choice) =>
+                                  updateEdit(row.id, {
+                                    hire_vehicle_cost:
+                                      vehicle_choice === "company" ? 0 : edit.hire_vehicle_cost,
+                                    vehicle_choice,
+                                  })
+                                }
+                              />
+                              {(edit.vehicle_choice === "hire" ||
+                                edit.vehicle_choice === "online") && (
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={edit.hire_vehicle_cost}
+                                  placeholder={
+                                    edit.vehicle_choice === "online"
+                                      ? "Online fare"
+                                      : "Car hire price"
+                                  }
+                                  onChange={(event) =>
+                                    updateEdit(row.id, {
+                                      hire_vehicle_cost:
+                                        event.target.value === "" ? "" : Number(event.target.value),
+                                    })
+                                  }
+                                />
+                              )}
                             </div>
                           </td>
                           <td className="p-3">
@@ -712,6 +756,41 @@ function ApplicationPlanningCard({
         <CompactDetail label="Members" value={requestMembersSummary(row)} />
       </div>
 
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-muted-foreground">Transport</div>
+          <TransportChoiceSelect
+            value={edit.vehicle_choice}
+            currentHasCompanyVehicle={Boolean(row.vehicle_id)}
+            onChange={(vehicle_choice) =>
+              onUpdate({
+                hire_vehicle_cost: vehicle_choice === "company" ? 0 : edit.hire_vehicle_cost,
+                vehicle_choice,
+              })
+            }
+          />
+        </div>
+        {(edit.vehicle_choice === "hire" || edit.vehicle_choice === "online") && (
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">
+              {edit.vehicle_choice === "online"
+                ? "Online ride price (KES)"
+                : "Car hire price (KES)"}
+            </div>
+            <Input
+              type="number"
+              min={0}
+              value={edit.hire_vehicle_cost}
+              onChange={(event) =>
+                onUpdate({
+                  hire_vehicle_cost: event.target.value === "" ? "" : Number(event.target.value),
+                })
+              }
+            />
+          </div>
+        )}
+      </div>
+
       <div className="mt-3 flex flex-wrap gap-1.5">
         {locationTags(row).map((tag) => (
           <Badge key={tag} variant="outline" className="text-[11px]">
@@ -802,6 +881,31 @@ function CompactDetail({
   );
 }
 
+function TransportChoiceSelect({
+  currentHasCompanyVehicle,
+  onChange,
+  value,
+}: {
+  currentHasCompanyVehicle: boolean;
+  onChange: (value: TransportChoice) => void;
+  value: TransportChoice;
+}) {
+  return (
+    <Select value={value} onValueChange={(nextValue) => onChange(nextValue as TransportChoice)}>
+      <SelectTrigger className="h-9">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="company" disabled={!currentHasCompanyVehicle}>
+          Current company vehicle
+        </SelectItem>
+        <SelectItem value="hire">{CAR_HIRE_NAME}</SelectItem>
+        <SelectItem value="online">{ONLINE_RIDE_NAME}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 function PlanningStatusSelect({
   onChange,
   value,
@@ -827,11 +931,109 @@ function PlanningStatusSelect({
 
 function editFromRow(row: ApplicationRow | undefined): PlanningEdit {
   return {
+    hire_vehicle_cost: Number(row?.hire_vehicle_cost ?? 0),
     planned_visit_date: row?.planned_visit_date ?? "",
     planning_group_key: row?.planning_group_key ?? "",
     planning_notes: row?.planning_notes ?? "",
     planning_status: asPlanningStatus(row?.planning_status),
+    vehicle_choice: asTransportChoice(row?.vehicle_choice),
   };
+}
+
+function asTransportChoice(value: string | null | undefined): TransportChoice {
+  if (value === "hire" || value === "online") return value;
+  return "company";
+}
+
+function transportUpdateFromEdit(
+  row: ApplicationRow,
+  edit: PlanningEdit,
+): { update: TablesUpdate<"site_visit_requests"> } | { error: string } {
+  if (!transportHasChanged(row, edit)) {
+    return { update: {} };
+  }
+
+  const bookingCost = numericFieldValue(edit.hire_vehicle_cost);
+  const currentFuelCost = Number(row.fuel_cost ?? 0);
+  const currentFuelLitres = Number(row.fuel_litres ?? 0);
+  const currentHireCost = Number(row.hire_vehicle_cost ?? 0);
+  const currentTotalCost = Number(row.total_cost ?? 0);
+  const nonTransportCost = Math.max(0, currentTotalCost - currentFuelCost - currentHireCost);
+
+  if (edit.vehicle_choice === "online") {
+    if (bookingCost <= 0) {
+      return { error: "Online ride booking price is required" };
+    }
+
+    return {
+      update: {
+        fuel_cost: 0,
+        fuel_litres: 0,
+        hire_vehicle_cost: bookingCost,
+        total_cost: nonTransportCost + bookingCost,
+        vehicle_choice: "online",
+        vehicle_id: null,
+        vehicle_name: ONLINE_RIDE_NAME,
+      },
+    };
+  }
+
+  if (edit.vehicle_choice === "hire") {
+    if (bookingCost <= 0) {
+      return { error: "Car hire price is required" };
+    }
+
+    const fuelCost = row.vehicle_choice === "online" ? 0 : currentFuelCost;
+    const fuelLitres = row.vehicle_choice === "online" ? 0 : currentFuelLitres;
+
+    return {
+      update: {
+        fuel_cost: fuelCost,
+        fuel_litres: fuelLitres,
+        hire_vehicle_cost: bookingCost,
+        total_cost: nonTransportCost + fuelCost + bookingCost,
+        vehicle_choice: "hire",
+        vehicle_id: null,
+        vehicle_name: CAR_HIRE_NAME,
+      },
+    };
+  }
+
+  if (!row.vehicle_id) {
+    return { error: "Open the request to select an available company vehicle." };
+  }
+
+  const fuelCost = row.vehicle_choice === "online" ? 0 : currentFuelCost;
+  const fuelLitres = row.vehicle_choice === "online" ? 0 : currentFuelLitres;
+
+  return {
+    update: {
+      fuel_cost: fuelCost,
+      fuel_litres: fuelLitres,
+      hire_vehicle_cost: 0,
+      total_cost: nonTransportCost + fuelCost,
+      vehicle_choice: "company",
+      vehicle_id: row.vehicle_id,
+      vehicle_name: row.vehicle_name,
+    },
+  };
+}
+
+function transportHasChanged(row: ApplicationRow, edit: PlanningEdit) {
+  const currentChoice = asTransportChoice(row.vehicle_choice);
+  if (currentChoice !== edit.vehicle_choice) return true;
+
+  if (edit.vehicle_choice === "hire" || edit.vehicle_choice === "online") {
+    return numericFieldValue(edit.hire_vehicle_cost) !== Number(row.hire_vehicle_cost ?? 0);
+  }
+
+  return false;
+}
+
+function numericFieldValue(value: number | "") {
+  if (value === "") return 0;
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue) ? numericValue : 0;
 }
 
 function asPlanningStatus(value: string | null | undefined): PlanningStatus {

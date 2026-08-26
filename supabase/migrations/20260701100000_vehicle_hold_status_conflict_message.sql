@@ -6,6 +6,7 @@ SET search_path = public
 AS $$
 DECLARE       n
   selected_vehicle_id UUID;
+
   selected_vehicle_name TEXT;
 BEGIN
   NEW.vehicle_choice := COALESCE(NEW.vehicle_choice, 'company');

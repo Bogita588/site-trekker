@@ -88,6 +88,14 @@ function LoginPage() {
                   autoComplete="current-password"
                 />
               </div>
+              <div className="text-right">
+                <Link
+                  to="/forgot-password"
+                  className="text-sm font-medium text-primary hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <Button type="submit" className="h-11 w-full" disabled={submitting}>
                 {submitting ? "Signing in…" : "Sign in"}
               </Button>

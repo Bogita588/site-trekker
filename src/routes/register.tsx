@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { registerAccount } from "@/lib/api/auth-email.functions";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,6 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { PlengLogo } from "@/components/PlengLogo";
-import { getAppRedirectUrl } from "@/lib/app-url";
 import { PasswordInput } from "@/components/PasswordInput";
 
 export const Route = createFileRoute("/register")({
@@ -48,21 +47,22 @@ function RegisterPage() {
       return;
     }
     setSubmitting(true);
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: getAppRedirectUrl("/dashboard"),
+    try {
+      await registerAccount({
         data: {
           full_name: fullName.trim(),
-          requested_role: accountType,
-          ...(accountType === "admin" ? { admin_registration_code: adminCode.trim() } : {}),
+          email: email.trim(),
+          password,
+          account_type: accountType,
+          admin_code: accountType === "admin" ? adminCode.trim() : undefined,
         },
-      },
-    });
-    setSubmitting(false);
-    if (error) toast.error(error.message);
-    else toast.success("Account created. Check your email to verify.");
+      });
+      toast.success("Account created. Check your email to verify.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the account");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

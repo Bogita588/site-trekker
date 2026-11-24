@@ -30,6 +30,10 @@ Set these in Vercel Project Settings -> Environment Variables:
 - `WHATSAPP_GRAPH_API_VERSION`
 - `WHATSAPP_SITE_VISIT_TEMPLATE_NAME`
 - `WHATSAPP_TEMPLATE_LANGUAGE`
+- `MAILGUN_API_KEY`
+- `MAILGUN_DOMAIN`
+- `MAILGUN_FROM`
+- `MAILGUN_API_URL`
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for the admin Users page. The app uses it only in server functions for listing, inviting, editing, and deleting users. Never expose it with a `VITE_` prefix.
 
@@ -70,7 +74,13 @@ For hosted Supabase projects, configure the equivalent values in Supabase Dashbo
 - Add your production callback paths to Redirect URLs, including `https://site-visit.pleng.net/dashboard` and `https://site-visit.pleng.net/set-password`.
 - Remove old Lovable URLs from the allow list if this app should no longer route users there.
 
-For hosted Supabase SMTP Settings, enable custom SMTP and use `pleng@pleng.net` as the sender address. The app controls the invite and verification redirect targets, but Supabase controls the sender address and email template branding.
+Signup verification and password-reset emails are sent by the app through Mailgun (`src/lib/api/auth-email.functions.ts`): the server asks Supabase to generate the verification/recovery link with the service-role key and then delivers it via the Mailgun API, so Supabase SMTP is not used for these two emails. The `MAILGUN_*` variables are server-only and must never use a `VITE_` prefix. Admin invitations (Users page) still go through Supabase Auth SMTP.
+
+The app uses Supabase Auth to send invitations, signup verification, and password-reset emails. The app controls the invite and verification redirect targets, but Supabase controls email delivery, sender identity, and email templates. An Auth error such as `Error sending invite email` means Supabase could not deliver the message; changing the app's `SUPABASE_*` keys or redeploying will not fix SMTP delivery.
+
+In Supabase Dashboard -> Authentication -> SMTP Settings, enable custom SMTP and enter the credentials and port provided by your email service. Use `pleng@pleng.net` as the sender address, and verify the sender domain with the provider. Check the provider's SMTP/TLS requirements, sending limits, and delivery logs. Then check Supabase Authentication logs for the underlying SMTP response. Do not put SMTP credentials in the app's environment variables.
+
+Ensure `https://site-visit.pleng.net/set-password` is included in Supabase's allowed Redirect URLs. Invite and password-reset messages use this route to let a user set a password.
 
 ## Database Migration
 
